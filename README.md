@@ -52,7 +52,7 @@ There is currently no `test` script in `package.json`. Do not treat a successful
 | `/forms/{id}` | Edit a draft or view a published form. |
 | `/forms/{id}/results` | Results for a specific form, including responses and exports. |
 | `/f/{slug}` | Public respondent page for a published form. |
-| `/admin` | Admin users screen. Some management controls are still placeholders. |
+| `/admin` | API-backed user list and account creation. Existing role edits and project/API-key management are not available yet. |
 
 Use `/forms/{id}/results` for real form results. `/results` is a static design/demo page with hard-coded sample values; it is not connected to a form or the API.
 
