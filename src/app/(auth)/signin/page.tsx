@@ -122,15 +122,7 @@ export default function SigninPage() {
             </div>
 
             <div className="space-y-2">
-              <div className="flex items-center justify-between">
-                <Label htmlFor="password">Password</Label>
-                <Link
-                  href="/forgot-password"
-                  className="text-sm font-medium text-[#050d63] hover:underline"
-                >
-                  Forgot password?
-                </Link>
-              </div>
+              <Label htmlFor="password">Password</Label>
 
               <Input
                 id="password"
@@ -142,6 +134,15 @@ export default function SigninPage() {
                 aria-invalid={!!error}
                 className="h-12 rounded-xl aria-invalid:border-red-300 aria-invalid:bg-red-50/60 aria-invalid:ring-red-200/60"
               />
+
+              <div className="flex justify-end">
+                <Link
+                  href="/forgot-password"
+                  className="text-sm font-medium text-[#050d63] hover:underline"
+                >
+                  Forgot password?
+                </Link>
+              </div>
             </div>
 
             <Button
