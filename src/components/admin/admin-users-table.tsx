@@ -21,6 +21,12 @@ export function AdminUsersTable({ users }: { users: User[] }) {
             <TableHead className="text-xs font-semibold uppercase tracking-wider text-slate-500">
               Role
             </TableHead>
+            <TableHead className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+              Status
+            </TableHead>
+            <TableHead className="whitespace-nowrap text-xs font-semibold uppercase tracking-wider text-slate-500">
+              Forms owned
+            </TableHead>
             <TableHead className="px-6 text-xs font-semibold uppercase tracking-wider text-slate-500">
               Created
             </TableHead>
@@ -45,6 +51,24 @@ export function AdminUsersTable({ users }: { users: User[] }) {
               </TableCell>
               <TableCell>
                 <UserRoleBadge role={user.role} />
+              </TableCell>
+              <TableCell>
+                {user.status ? (
+                  <span
+                    className={`inline-flex rounded-full px-3 py-1 text-xs font-semibold capitalize ${
+                      ["active", "enabled"].includes(user.status.toLowerCase())
+                        ? "bg-green-50 text-green-700"
+                        : "bg-slate-100 text-slate-700"
+                    }`}
+                  >
+                    {user.status.toLowerCase().replaceAll("_", " ")}
+                  </span>
+                ) : (
+                  <span className="text-sm text-slate-400">—</span>
+                )}
+              </TableCell>
+              <TableCell className="text-sm text-slate-700">
+                {user.formsOwned ?? "—"}
               </TableCell>
               <TableCell className="whitespace-nowrap px-6 text-sm text-slate-500">
                 {new Date(user.created_at).toLocaleDateString("en-GB", {
