@@ -46,13 +46,18 @@ export function QuestionRenderer({
       // -1: not in the tab order, but focusable so we can move focus here
       // when this question has an error after submitting
       tabIndex={-1}
+      // A named group described by its error, so when focus lands here a
+      // screen reader says e.g. "How was the sprint?, group, Choose an option."
+      role="group"
+      aria-labelledby={ids.label}
+      aria-describedby={error ? ids.error : undefined}
       className={`scroll-mt-6 rounded-2xl border bg-white p-5 shadow-sm outline-none sm:p-6 ${
         error ? "border-red-200" : "border-slate-200"
       }`}
     >
       <h3
         id={ids.label}
-        className="text-base font-semibold text-slate-900 sm:text-[17px]"
+        className="break-words text-base font-semibold text-slate-900 sm:text-[17px]"
       >
         {question.label || "Untitled question"}
         {question.required ? (
@@ -68,7 +73,7 @@ export function QuestionRenderer({
       </h3>
 
       {question.help_text && (
-        <p id={ids.help} className="mt-1 text-sm text-slate-600">
+        <p id={ids.help} className="mt-1 break-words text-sm text-slate-600">
           {question.help_text}
         </p>
       )}

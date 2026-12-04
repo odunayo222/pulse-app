@@ -1,3 +1,5 @@
+import type { CSSProperties } from "react";
+
 import type { QuestionInputProps } from "@/components/questions/question-registry";
 
 export function RatingQuestion({
@@ -15,14 +17,21 @@ export function RatingQuestion({
     (_, index) => min + index,
   );
 
+  // At 360px a 10-point scale in one row gives ~21px-wide buttons — too small
+  // to tap (WCAG asks for at least 24px). Phones get at most 5 per row.
+  const columns = {
+    "--cols-mobile": Math.min(ratings.length, 5),
+    "--cols": ratings.length,
+  } as CSSProperties;
+
   return (
     <div>
       <div
         role="group"
         aria-labelledby={labelledBy}
         aria-describedby={describedBy}
-        className="grid gap-2 sm:gap-2.5"
-        style={{ gridTemplateColumns: `repeat(${ratings.length}, minmax(0, 1fr))` }}
+        className="grid grid-cols-[repeat(var(--cols-mobile),minmax(0,1fr))] gap-2 sm:grid-cols-[repeat(var(--cols),minmax(0,1fr))] sm:gap-2.5"
+        style={columns}
       >
         {ratings.map((rating) => {
           const isSelected = value === rating;

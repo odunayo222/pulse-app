@@ -86,7 +86,9 @@ export function RespondentForm({ form, mode, onSubmitted }: RespondentFormProps)
     // Wait one frame so the error message has rendered
     requestAnimationFrame(() => {
       const card = document.getElementById(`${idPrefix}-${first.id}-card`);
-      card?.scrollIntoView({ behavior: "smooth", block: "start" });
+      // Some people turn animations off (motion sickness): jump instead
+      const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      card?.scrollIntoView({ behavior: reduceMotion ? "auto" : "smooth", block: "start" });
       card?.focus({ preventScroll: true });
     });
   }
@@ -160,6 +162,10 @@ export function RespondentForm({ form, mode, onSubmitted }: RespondentFormProps)
 
   const errorCount = Object.keys(errors).length;
 
+  // On the public page the form title is the page's main heading (h1).
+  // In the builder preview it sits under the builder's own h1, so h2.
+  const TitleHeading = isPreview ? "h2" : "h1";
+
   return (
     <form noValidate onSubmit={handleSubmit} className="flex flex-col gap-4">
       <SignInRequiredDialog
@@ -169,17 +175,20 @@ export function RespondentForm({ form, mode, onSubmitted }: RespondentFormProps)
       />
 
       <div>
-        <h2
+        {/* React 19 moves this <title> into <head>: the browser tab and
+            screen readers' "page title" show the form's name */}
+        {!isPreview && <title>{`${form.title || "Form"} | Pulse`}</title>}
+        <TitleHeading
           className={
             isPreview
-              ? "text-lg font-semibold text-slate-900"
-              : "text-[26px] font-semibold tracking-tight text-slate-900 sm:text-[32px]"
+              ? "break-words text-lg font-semibold text-slate-900"
+              : "break-words text-[26px] font-semibold tracking-tight text-slate-900 sm:text-[32px]"
           }
         >
           {form.title || "Untitled form"}
-        </h2>
+        </TitleHeading>
         {form.description && (
-          <p className="mt-1.5 text-slate-500">{form.description}</p>
+          <p className="mt-1.5 break-words text-slate-500">{form.description}</p>
         )}
         <p className="mt-1.5 text-sm text-slate-500">
           {form.questions.length}{" "}
