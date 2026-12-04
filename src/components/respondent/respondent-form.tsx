@@ -5,7 +5,9 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { CircleCheck } from "lucide-react";
 
+import { useAuth } from "@/components/auth-provider";
 import { QuestionRenderer } from "@/components/questions/question-renderer";
+import { SignInRequiredDialog } from "@/components/respondent/sign-in-required-dialog";
 import { SubmissionError } from "@/components/respondent/submission-error";
 import { ApiError } from "@/lib/api-client";
 import { submitResponse, uploadFileAnswer } from "@/lib/forms-api";
@@ -41,6 +43,15 @@ export function RespondentForm({ form, mode, onSubmitted }: RespondentFormProps)
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [hasFailedOnce, setHasFailedOnce] = useState(false);
   const [previewPassed, setPreviewPassed] = useState(false);
+  const [signInDismissed, setSignInDismissed] = useState(false);
+
+  // Forms that record who responds reject anonymous submissions (401), so
+  // tell signed-out visitors up front instead of after they've answered.
+  // Wait for isLoading: until the session is read from storage we don't know.
+  const { user, isLoading: authLoading } = useAuth();
+  const formNeedsSignIn = !form.settings.anonymous || form.settings.one_response;
+  const showSignInDialog =
+    !isPreview && formNeedsSignIn && !authLoading && !user && !signInDismissed;
 
   const answeredCount = form.questions.filter(
     (q) => !isEmptyAnswer(answers[q.id] ?? null),
@@ -151,6 +162,12 @@ export function RespondentForm({ form, mode, onSubmitted }: RespondentFormProps)
 
   return (
     <form noValidate onSubmit={handleSubmit} className="flex flex-col gap-4">
+      <SignInRequiredDialog
+        open={showSignInDialog}
+        onOpenChange={(open) => setSignInDismissed(!open)}
+        returnPath={pathname}
+      />
+
       <div>
         <h2
           className={

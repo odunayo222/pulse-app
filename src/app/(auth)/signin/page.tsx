@@ -37,12 +37,6 @@ function getSafeNextPath(): string | null {
   return next && next.startsWith("/") && !next.startsWith("//") ? next : null;
 }
 
-const stats = [
-  { value: "5", label: "Question types" },
-  { value: "3", label: "Form states" },
-  { value: "CSV", label: "Export" },
-];
-
 export default function SigninPage() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -86,17 +80,6 @@ export default function SigninPage() {
             Build a form, share one link, and watch what comes back without a
             spreadsheet anywhere in the middle.
           </p>
-
-          <div className="mt-10 flex gap-10">
-            {stats.map((s) => (
-              <div key={s.label}>
-                <p className="text-2xl font-semibold">{s.value}</p>
-                <p className="mt-1 text-xs uppercase tracking-wide text-white/60">
-                  {s.label}
-                </p>
-              </div>
-            ))}
-          </div>
         </div>
 
         <p className="text-xs text-white/50">Pulse — Makkan Innovation</p>

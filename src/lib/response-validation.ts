@@ -136,6 +136,12 @@ export function toSubmitAnswers(
   return questions.flatMap((question) => {
     const value = answers[question.id] ?? null;
     if (isEmptyAnswer(value)) return [];
+    // The API expects multiple-choice answers as an array even when only one
+    // option can be picked, so a single choice "Yes" is sent as ["Yes"].
+    if (question.type === "multiple_choice") {
+      const picked = Array.isArray(value) ? value : [value];
+      return [{ questionId: question.id, value: picked as string[] }];
+    }
     const clean = typeof value === "string" ? value.trim() : value;
     return [{ questionId: question.id, value: clean as SubmitAnswer["value"] }];
   });
