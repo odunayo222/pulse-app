@@ -45,6 +45,8 @@ export interface ApiForm {
   settings: ApiFormSettings | null;
   version: number;
   createdAt?: string;
+  /** Total submitted responses, supplied by the forms list endpoint. */
+  responseCount?: number;
   questions?: ApiQuestion[]; // only on GET /forms/share/{slug}
 }
 
@@ -200,6 +202,7 @@ export function formFromApi(api: ApiForm, questions: ApiQuestion[] = []): Form {
     questions: ordered.map(questionFromApi),
     share_slug: api.slug ?? undefined,
     created_at: api.createdAt,
+    response_count: api.responseCount,
   };
 }
 

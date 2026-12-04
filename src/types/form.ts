@@ -46,6 +46,8 @@ export interface Form {
   /** Set when the form is published. Public link: /f/{share_slug} */
   share_slug?: string;
   created_at?: string; // ISO date
+  /** Total submitted responses; supplied by GET /forms. */
+  response_count?: number;
 }
 
 /* ---------- Responses ---------- */
