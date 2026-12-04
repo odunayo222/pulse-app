@@ -115,5 +115,7 @@ export async function apiDownload(path: string, fileName: string): Promise<void>
   link.href = url;
   link.download = fileName;
   link.click();
-  URL.revokeObjectURL(url);
+  // Revoking straight away can cancel the download in some browsers
+  // (Firefox); give it a moment to start first.
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
 }

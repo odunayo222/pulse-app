@@ -2,15 +2,28 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { Download } from "lucide-react";
+import { Check, ChevronDown, Copy, Download, FileSpreadsheet, FileText } from "lucide-react";
 
 import { FormStatusBadge } from "@/components/forms/forms-status-badge";
-import { exportResponsesCsv } from "@/lib/forms-api";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { useShareLink } from "@/hooks/use-share-link";
+import { exportResponses, type ExportFormat } from "@/lib/forms-api";
 import type { Form } from "@/types/form";
 
+const secondaryButton =
+  "inline-flex h-11 flex-1 items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 text-sm font-semibold text-slate-900 shadow-sm transition hover:bg-slate-50 disabled:opacity-60 sm:flex-none";
+
 export function ResultsHeader({ form, responseCount }: { form: Form; responseCount: number }) {
-  const [isExporting, setIsExporting] = useState(false);
-  const [exportError, setExportError] = useState<string | null>(null);
+  const [exporting, setExporting] = useState<ExportFormat | null>(null);
+  const [message, setMessage] = useState<string | null>(null);
+
+  const isPublished = form.status === "published";
+  const { status: linkStatus, copied, copy } = useShareLink(form, isPublished);
 
   const deadline = form.settings.deadline
     ? new Date(`${form.settings.deadline}T00:00:00`).toLocaleDateString("en-GB", {
@@ -19,17 +32,22 @@ export function ResultsHeader({ form, responseCount }: { form: Form; responseCou
       })
     : null;
 
-  async function handleExport() {
-    setIsExporting(true);
-    setExportError(null);
+  async function handleExport(format: ExportFormat) {
+    setExporting(format);
+    setMessage(null);
     try {
-      // GET /forms/{id}/responses/export.csv
-      await exportResponsesCsv(form.form_id, form.title);
+      await exportResponses(form.form_id, form.title, format);
     } catch {
-      setExportError("Export failed. Try again.");
+      setMessage(`${format === "csv" ? "CSV" : "Excel"} export failed. Try again.`);
     } finally {
-      setIsExporting(false);
+      setExporting(null);
     }
+  }
+
+  async function handleCopy() {
+    setMessage(null);
+    const ok = await copy();
+    if (!ok) setMessage("Could not copy the link. Open Share to copy it by hand.");
   }
 
   return (
@@ -51,29 +69,54 @@ export function ResultsHeader({ form, responseCount }: { form: Form; responseCou
       <div className="flex w-full flex-col gap-2 sm:w-auto sm:items-end">
         <div className="flex w-full items-center gap-3 sm:w-auto">
           {responseCount > 0 && (
+            <DropdownMenu>
+              <DropdownMenuTrigger
+                disabled={exporting !== null}
+                aria-busy={exporting !== null}
+                className={secondaryButton}
+              >
+                <Download className="h-4 w-4" aria-hidden="true" />
+                {exporting ? "Exporting…" : "Export"}
+                <ChevronDown className="h-4 w-4 text-slate-500" aria-hidden="true" />
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-44">
+                <DropdownMenuItem onClick={() => handleExport("csv")}>
+                  <FileText aria-hidden="true" />
+                  CSV (.csv)
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={() => handleExport("xlsx")}>
+                  <FileSpreadsheet aria-hidden="true" />
+                  Excel (.xlsx)
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          )}
+
+          {isPublished && (
             <button
               type="button"
-              onClick={handleExport}
-              disabled={isExporting}
-              aria-busy={isExporting}
-              className="inline-flex h-11 flex-1 items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 text-sm font-semibold text-slate-900 shadow-sm transition hover:bg-slate-50 disabled:opacity-60 sm:flex-none"
+              onClick={handleCopy}
+              disabled={linkStatus !== "ready"}
+              title={linkStatus === "error" ? "Share link unavailable — reload to try again" : undefined}
+              className="inline-flex h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-[#050d63] px-5 text-sm font-semibold text-white transition hover:bg-[#0a1580] disabled:opacity-60 sm:flex-none"
             >
-              <Download className="h-4 w-4" aria-hidden="true" />
-              {isExporting ? "Exporting…" : "Export CSV"}
+              {copied ? (
+                <Check className="h-4 w-4" aria-hidden="true" />
+              ) : (
+                <Copy className="h-4 w-4" aria-hidden="true" />
+              )}
+              {copied ? "Copied" : "Copy link"}
             </button>
           )}
-          {form.status === "published" && (
-            <Link
-              href={`/forms/${form.form_id}`}
-              className="inline-flex h-11 flex-1 items-center justify-center rounded-xl bg-[#050d63] px-5 text-sm font-semibold text-white transition hover:bg-[#0a1580] sm:flex-none"
-            >
-              Share
-            </Link>
-          )}
         </div>
-        {exportError && (
+
+        {/* Announced to screen readers; also confirms the copy for them */}
+        <p role="status" className="sr-only">
+          {copied ? "Share link copied to clipboard" : ""}
+        </p>
+        {message && (
           <p role="alert" className="text-xs font-medium text-red-600">
-            {exportError}
+            {message}
           </p>
         )}
       </div>

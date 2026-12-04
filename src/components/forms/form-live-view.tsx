@@ -1,11 +1,10 @@
 "use client";
 
-import { useEffect, useState } from "react";
 import Link from "next/link";
 import { Check, Copy } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
-import { publishForm } from "@/lib/forms-api";
+import { useShareLink } from "@/hooks/use-share-link";
 import type { Form } from "@/types/form";
 
 // "2026-10-20" -> "20 October 2026"
@@ -25,47 +24,16 @@ const infoLink =
   "mt-3 w-fit text-xs font-semibold text-[#050d63] underline underline-offset-2";
 
 export function FormLiveView({ form }: { form: Form }) {
-  const [copied, setCopied] = useState(false);
-  // The slug comes from publishing (POST /forms/{id}/publish). Forms that
-  // were published some other way (e.g. seeded) can have none yet.
-  const [slug, setSlug] = useState(form.share_slug);
-  const [slugError, setSlugError] = useState(false);
-
-  useEffect(() => {
-    if (slug) return;
-    let cancelled = false;
-    // Publish is idempotent ("repeated calls keep the same slug"), so
-    // calling it on a published form just hands back its share slug.
-    publishForm(form.form_id)
-      .then((published) => {
-        if (!cancelled) setSlug(published.share_slug);
-      })
-      .catch(() => {
-        if (!cancelled) setSlugError(true);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [slug, form.form_id]);
-
-  // This component only renders after the form has loaded in the browser,
-  // so window is safe to use here
-  const shareLink = slug ? `${window.location.origin}/f/${slug}` : "";
-  const displayLink = slug
-    ? shareLink.replace(/^https?:\/\//, "")
-    : slugError
-      ? "Share link unavailable — reload to try again"
-      : "Getting the share link…";
+  const { shareLink, status, copied, copy } = useShareLink(form);
+  const displayLink =
+    status === "ready"
+      ? shareLink.replace(/^https?:\/\//, "")
+      : status === "error"
+        ? "Share link unavailable — reload to try again"
+        : "Getting the share link…";
 
   async function handleCopy() {
-    if (!shareLink) return;
-    try {
-      await navigator.clipboard.writeText(shareLink);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
-    } catch {
-      // Clipboard blocked by the browser: nothing to do
-    }
+    await copy();
   }
 
   const { deadline, anonymous } = form.settings;

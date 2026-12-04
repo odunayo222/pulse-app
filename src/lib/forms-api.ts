@@ -212,9 +212,19 @@ export async function getFormResponses(formId: string): Promise<FormResponse[]> 
     .sort((a, b) => b.submitted_at.localeCompare(a.submitted_at));
 }
 
-/** GET /forms/{formId}/responses/export.csv — saves the file. */
-export async function exportResponsesCsv(formId: string, title: string): Promise<void> {
+export type ExportFormat = "csv" | "xlsx";
+
+/**
+ * GET /forms/{formId}/responses/export.csv  (CSV)
+ * GET /forms/{formId}/responses/export.xlsx (Excel workbook)
+ * Saves the file as "<form-title>.<format>".
+ */
+export async function exportResponses(
+  formId: string,
+  title: string,
+  format: ExportFormat,
+): Promise<void> {
   if (USE_MOCK_API) throw new Error("Export needs the real API.");
   const safeName = title.replace(/[^\w-]+/g, "-").toLowerCase() || "responses";
-  await apiDownload(`/forms/${formId}/responses/export.csv`, `${safeName}.csv`);
+  await apiDownload(`/forms/${formId}/responses/export.${format}`, `${safeName}.${format}`);
 }
