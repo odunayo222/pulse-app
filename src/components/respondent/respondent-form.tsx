@@ -10,7 +10,11 @@ import { QuestionRenderer } from "@/components/questions/question-renderer";
 import { SignInRequiredDialog } from "@/components/respondent/sign-in-required-dialog";
 import { SubmissionError } from "@/components/respondent/submission-error";
 import { ApiError } from "@/lib/api-client";
-import { submitResponse, uploadFileAnswer } from "@/lib/forms-api";
+import {
+  formIdentifiesRespondent,
+  submitResponse,
+  uploadFileAnswer,
+} from "@/lib/forms-api";
 import {
   isEmptyAnswer,
   mapApiAnswerErrors,
@@ -49,7 +53,8 @@ export function RespondentForm({ form, mode, onSubmitted }: RespondentFormProps)
   // tell signed-out visitors up front instead of after they've answered.
   // Wait for isLoading: until the session is read from storage we don't know.
   const { user, isLoading: authLoading } = useAuth();
-  const formNeedsSignIn = !form.settings.anonymous || form.settings.one_response;
+  // Same rule decides whether our token is sent with the answers
+  const formNeedsSignIn = formIdentifiesRespondent(form.settings);
   const showSignInDialog =
     !isPreview && formNeedsSignIn && !authLoading && !user && !signInDismissed;
 
@@ -116,6 +121,7 @@ export function RespondentForm({ form, mode, onSubmitted }: RespondentFormProps)
       const response = await submitResponse(
         form.form_id,
         toSubmitAnswers(form.questions, answers),
+        formNeedsSignIn,
       );
       onSubmitted?.(response);
     } catch (err) {
@@ -247,7 +253,8 @@ export function RespondentForm({ form, mode, onSubmitted }: RespondentFormProps)
           uploadFile={
             isPreview
               ? undefined
-              : (file) => uploadFileAnswer(form.form_id, question.id, file)
+              : (file) =>
+                  uploadFileAnswer(form.form_id, question.id, file, formNeedsSignIn)
           }
         />
       ))}

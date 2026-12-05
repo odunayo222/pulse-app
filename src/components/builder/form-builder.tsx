@@ -8,7 +8,10 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { AddQuestionPanel } from "@/components/builder/add-question-panel";
 import { QuestionCard } from "@/components/builder/question-card";
-import { SettingsPanel } from "@/components/builder/question-settings";
+import {
+  SettingsPanel,
+  todayLocal,
+} from "@/components/builder/question-settings";
 import { createEmptyForm, createQuestion } from "@/lib/form-defaults";
 import { RespondentForm } from "@/components/respondent/respondent-form";
 import {
@@ -144,6 +147,10 @@ export function FormBuilder({
   function validate(): string | null {
     if (!form.title.trim()) return "Give your form a title.";
     if (form.questions.length === 0) return "Add at least one question.";
+    // "YYYY-MM-DD" strings compare correctly as plain text
+    if (form.settings.deadline && form.settings.deadline < todayLocal()) {
+      return "The deadline is in the past. Pick today or a later date, or clear it in Settings.";
+    }
 
     for (let i = 0; i < form.questions.length; i++) {
       const q = form.questions[i];

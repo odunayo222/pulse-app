@@ -171,33 +171,50 @@ export async function getFormBySlug(slug: string): Promise<Form> {
 }
 
 /**
+ * Does this form need to know who is answering? True unless it is
+ * anonymous — and one-response-per-person always needs an identity to
+ * check against. The respondent page uses the same rule to ask people
+ * to sign in, and to decide whether to send their token.
+ */
+export function formIdentifiesRespondent(settings: Form["settings"]): boolean {
+  return !settings.anonymous || settings.one_response;
+}
+
+/**
  * POST /forms/{formId}/questions/{questionId}/files (multipart).
  * Returns { name, url, size } to put in the answer when submitting.
- * The token is sent if the person is signed in (needed for non-anonymous forms).
+ *
+ * `identify`: send the signed-in person's token. Pass false for anonymous
+ * forms — otherwise a signed-in respondent would be identified to the
+ * server even though the form promised anonymity.
  */
 export async function uploadFileAnswer(
   formId: string,
   questionId: string,
   file: File,
+  identify: boolean,
 ): Promise<FileAnswer> {
   if (USE_MOCK_API) return mock.uploadFileAnswer(file);
   const body = new FormData();
   body.append("file", file);
   const uploaded = await apiRequest<{ name: string; url: string; size: number }>(
     `/forms/${formId}/questions/${questionId}/files`,
-    { method: "POST", body },
+    { method: "POST", body, auth: identify },
   );
   return { ...uploaded, type: file.type };
 }
 
 /**
  * POST /forms/{formId}/responses — body = SubmitResponseDto.
- * The token is sent if the person is signed in: the API requires it for
- * non-anonymous or one-response-per-person forms.
+ *
+ * `identify`: send the signed-in person's token. The API requires it for
+ * non-anonymous or one-response-per-person forms; for anonymous forms we
+ * deliberately leave it off so the response cannot be tied to anyone.
  */
 export async function submitResponse(
   formId: string,
   answers: SubmitAnswer[],
+  identify: boolean,
 ): Promise<FormResponse> {
   if (USE_MOCK_API) return mock.submitResponse(formId, answers);
 
@@ -211,6 +228,7 @@ export async function submitResponse(
   const saved = await apiRequest<ApiResponse>(`/forms/${formId}/responses`, {
     method: "POST",
     body: JSON.stringify({ answers: cleaned }),
+    auth: identify,
   });
   return responseFromApi(saved);
 }
