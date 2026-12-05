@@ -158,11 +158,12 @@ export default function FormsPage() {
                 </div>
               ) : filteredForms.length > 0 ? (
                 <div className="overflow-x-auto">
-                  <table className="w-full min-w-150 text-left text-sm">
+                  <table className="w-full min-w-[720px] text-left text-sm">
                     <thead className="bg-slate-50 text-xs uppercase tracking-wider text-slate-500">
                       <tr>
                         <th className="px-6 py-4 font-semibold">Form</th>
                         <th className="px-4 py-4 font-semibold">Status</th>
+                        <th className="px-4 py-4 font-semibold">Responses</th>
                         <th className="px-4 py-4 font-semibold">Created</th>
                         <th className="px-6 py-4 text-right font-semibold">
                           <span className="sr-only">Action</span>
@@ -186,6 +187,11 @@ export default function FormsPage() {
                             >
                               {form.status}
                             </span>
+                          </td>
+                          <td className="whitespace-nowrap px-4 py-5 text-slate-600">
+                            {form.response_count === undefined
+                              ? "—"
+                              : `${form.response_count} ${form.response_count === 1 ? "response" : "responses"}`}
                           </td>
                           <td className="whitespace-nowrap px-4 py-5 text-slate-500">
                             {form.created_at
