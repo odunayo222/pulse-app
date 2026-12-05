@@ -102,11 +102,28 @@ function QuestionSummary({
     );
   } else if (question.type === "multiple_choice") {
     const picks = answers.flatMap((a) => (Array.isArray(a.value) ? (a.value as string[]) : [String(a.value)]));
-    const rows = (question.config?.options ?? []).map((option) => ({
+    const options = question.config?.options ?? [];
+    const rows = options.map((option) => ({
       label: option,
       count: picks.filter((p) => p === option).length,
     }));
-    body = <BarList rows={rows} total={answers.length} />;
+    // Picks that match no current option (e.g. an option renamed or
+    // removed after people answered). Without this row they would vanish
+    // and the bars would not add up to the "answered" count.
+    const other = picks.filter((p) => !options.includes(p)).length;
+    if (other > 0) rows.push({ label: "Other (option no longer on the form)", count: other });
+
+    const isMany = question.config?.allow_multiple_answers ?? false;
+    body = (
+      <>
+        <BarList rows={rows} total={answers.length} />
+        <p className="mt-4 text-xs text-slate-500">
+          {isMany
+            ? `People could pick more than one, so percentages are of the ${answers.length} who answered and can add up to more than 100%.`
+            : `One choice each · ${answers.length} answered.`}
+        </p>
+      </>
+    );
   } else if (question.type === "file_upload") {
     const files = answers.flatMap((a) => toFileList(a.value));
     body = (
