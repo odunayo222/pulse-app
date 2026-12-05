@@ -158,7 +158,7 @@ export default function FormsPage() {
                 </div>
               ) : filteredForms.length > 0 ? (
                 <div className="overflow-x-auto">
-                  <table className="w-full min-w-[600px] text-left text-sm">
+                  <table className="w-full min-w-150 text-left text-sm">
                     <thead className="bg-slate-50 text-xs uppercase tracking-wider text-slate-500">
                       <tr>
                         <th className="px-6 py-4 font-semibold">Form</th>
