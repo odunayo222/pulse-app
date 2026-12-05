@@ -1,0 +1,73 @@
+"use client";
+
+import { useState } from "react";
+
+import { ROLES, ROLE_INFO, UserRoleBadge } from "@/components/admin/user-role-badge";
+import { ApiError } from "@/lib/api-client";
+import { NotAvailableYetError, updateUserRole } from "@/lib/admin-api";
+import type { User, UserRole } from "@/types/auth";
+
+/**
+ * Change one person's role. Your own role is shown but locked, so an admin
+ * cannot remove their own access by accident.
+ */
+export function UserRoleControl({
+  user,
+  isSelf,
+  onChanged,
+  onError,
+}: {
+  user: User;
+  isSelf: boolean;
+  onChanged: (user: User) => void;
+  onError: (message: string) => void;
+}) {
+  const [isSaving, setIsSaving] = useState(false);
+
+  if (isSelf) {
+    return (
+      <span className="flex flex-wrap items-center gap-2">
+        <UserRoleBadge role={user.role} />
+        <span className="text-xs text-slate-500">You</span>
+      </span>
+    );
+  }
+
+  async function handleChange(role: UserRole) {
+    const { label } = ROLE_INFO[role];
+    if (!window.confirm(`Make ${user.name} a ${label}?\n\n${label}: ${ROLE_INFO[role].description}.`)) {
+      return;
+    }
+
+    setIsSaving(true);
+    try {
+      onChanged(await updateUserRole(user.id, role));
+    } catch (err) {
+      if (err instanceof NotAvailableYetError) {
+        onError("Changing roles isn't available on the server yet (backend ticket BE1-11). The role was not changed.");
+      } else if (err instanceof ApiError && err.status === 403) {
+        onError("Only admins can change roles.");
+      } else {
+        onError(`Could not change ${user.name}'s role. Please try again.`);
+      }
+    } finally {
+      setIsSaving(false);
+    }
+  }
+
+  return (
+    <select
+      value={user.role}
+      disabled={isSaving}
+      onChange={(e) => handleChange(e.target.value as UserRole)}
+      aria-label={`Role for ${user.name}`}
+      className="h-9 rounded-lg border border-slate-200 bg-white px-2 text-sm font-semibold text-slate-800 outline-none focus:border-[#050d63] disabled:opacity-60"
+    >
+      {ROLES.map((role) => (
+        <option key={role} value={role}>
+          {ROLE_INFO[role].label}
+        </option>
+      ))}
+    </select>
+  );
+}
