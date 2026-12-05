@@ -1,7 +1,6 @@
 "use client";
 
-import { useState } from "react";
-import { ArrowDown, ArrowUp, MoreHorizontal, Trash2, X } from "lucide-react";
+import { ArrowDown, ArrowUp, Trash2, X } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -12,6 +11,8 @@ type Config = NonNullable<FormQuestion["config"]>;
 
 type Props = {
   question: FormQuestion;
+  number: number; // 1-based position, for screen-reader labels
+  autoFocus?: boolean; // true right after the question is added
   isFirst: boolean;
   isLast: boolean;
   onChange: (patch: Partial<FormQuestion>) => void;
@@ -29,6 +30,8 @@ const previewBox = "rounded-xl bg-slate-100 px-4 py-3 text-sm text-slate-500";
 
 export function QuestionCard({
   question,
+  number,
+  autoFocus = false,
   isFirst,
   isLast,
   onChange,
@@ -36,36 +39,47 @@ export function QuestionCard({
   onMove,
   onDelete,
 }: Props) {
-  const [menuOpen, setMenuOpen] = useState(false);
   const config = question.config ?? {};
 
   return (
     <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
       {/* Top row: type, required, move/delete */}
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-3">
+      <div className="flex items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-3">
           <Badge className="h-6 rounded-full bg-[#e4e9fd] px-3 text-xs font-semibold text-[#050d63] hover:bg-[#e4e9fd]">
             {typeLabel(question.type)}
           </Badge>
+          {/* Looks like a checkbox so first-time users see it can be
+              toggled (it used to be plain text nobody clicked) */}
           <button
             type="button"
+            role="switch"
+            aria-checked={question.required}
             onClick={() => onChange({ required: !question.required })}
-            className={`text-xs font-semibold ${
-              question.required ? "text-red-600" : "text-slate-500"
-            }`}
+            className="flex items-center gap-1.5 rounded-full border border-slate-200 px-2.5 py-1 text-xs font-semibold text-slate-600 transition hover:bg-slate-50"
           >
-            {question.required ? "Required" : "Optional"}
+            <span
+              aria-hidden="true"
+              className={`flex h-3.5 w-3.5 items-center justify-center rounded-sm border text-[10px] leading-none ${
+                question.required
+                  ? "border-[#050d63] bg-[#050d63] text-white"
+                  : "border-slate-400"
+              }`}
+            >
+              {question.required && "✓"}
+            </span>
+            Required
           </button>
         </div>
 
-        <div className="relative flex items-center gap-1.5">
+        <div className="flex shrink-0 items-center gap-1.5">
           <Button
             type="button"
             variant="secondary"
             size="icon-sm"
             disabled={isFirst}
             onClick={() => onMove(-1)}
-            aria-label="Move question up"
+            aria-label={`Move question ${number} up`}
           >
             <ArrowUp />
           </Button>
@@ -75,32 +89,22 @@ export function QuestionCard({
             size="icon-sm"
             disabled={isLast}
             onClick={() => onMove(1)}
-            aria-label="Move question down"
+            aria-label={`Move question ${number} down`}
           >
             <ArrowDown />
           </Button>
+          {/* The old "⋯" menu held only Delete and never closed on an
+              outside click — one direct button is simpler */}
           <Button
             type="button"
             variant="secondary"
             size="icon-sm"
-            onClick={() => setMenuOpen((open) => !open)}
-            aria-label="More actions"
+            onClick={onDelete}
+            aria-label={`Delete question ${number}`}
+            className="text-red-600 hover:bg-red-50 hover:text-red-700"
           >
-            <MoreHorizontal />
+            <Trash2 />
           </Button>
-
-          {menuOpen && (
-            <div className="absolute right-0 top-9 z-10 w-44 rounded-xl border border-slate-200 bg-white p-1 shadow-lg">
-              <button
-                type="button"
-                onClick={onDelete}
-                className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium text-red-600 hover:bg-red-50"
-              >
-                <Trash2 className="h-4 w-4" />
-                Delete question
-              </button>
-            </div>
-          )}
         </div>
       </div>
 
@@ -109,11 +113,14 @@ export function QuestionCard({
         value={question.label}
         onChange={(e) => onChange({ label: e.target.value })}
         placeholder="Type your question"
-        className="mt-4 w-full bg-transparent text-base font-semibold text-slate-900 outline-none placeholder:text-slate-400"
+        aria-label={`Question ${number} title`}
+        autoFocus={autoFocus}
+        className="mt-4 w-full rounded-md bg-transparent text-base font-semibold text-slate-900 outline-none placeholder:text-slate-400 focus-visible:ring-2 focus-visible:ring-[#050d63]/30"
       />
       <input
         value={question.help_text ?? ""}
         onChange={(e) => onChange({ help_text: e.target.value })}
+        aria-label={`Question ${number} help text`}
         placeholder="Add help text — optional"
         className="mt-3 w-full bg-transparent text-sm text-slate-600 outline-none placeholder:text-slate-400"
       />
@@ -274,6 +281,7 @@ function MultipleChoiceSettings({
               })
             }
             placeholder={`Option ${index + 1}`}
+            aria-label={`Option ${index + 1}`}
             className="w-full bg-transparent text-sm text-slate-700 outline-none placeholder:text-slate-400"
           />
           <button

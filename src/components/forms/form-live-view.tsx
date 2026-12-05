@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import Link from "next/link";
 import { Check, Copy } from "lucide-react";
 
@@ -20,8 +21,6 @@ const infoCard =
   "flex flex-col rounded-2xl border border-slate-200 bg-white p-5 shadow-sm";
 const infoLabel =
   "text-[11px] font-semibold uppercase tracking-wider text-slate-500";
-const infoLink =
-  "mt-3 w-fit text-xs font-semibold text-[#050d63] underline underline-offset-2";
 
 export function FormLiveView({ form }: { form: Form }) {
   const { shareLink, status, copied, copy } = useShareLink(form);
@@ -32,8 +31,12 @@ export function FormLiveView({ form }: { form: Form }) {
         ? "Share link unavailable — reload to try again"
         : "Getting the share link…";
 
+  // copy() resolves false when the browser blocks the clipboard
+  // (e.g. a non-HTTPS staging URL) — tell the user instead of doing nothing
+  const [copyFailed, setCopyFailed] = useState(false);
+
   async function handleCopy() {
-    await copy();
+    setCopyFailed(!(await copy()));
   }
 
   const { deadline, anonymous } = form.settings;
@@ -114,6 +117,11 @@ export function FormLiveView({ form }: { form: Form }) {
               </a>
             )}
           </div>
+
+          <p role="status" className="mt-3 min-h-5 text-sm text-red-600">
+            {copyFailed &&
+              "Could not copy automatically — select the link above and copy it."}
+          </p>
         </div>
 
         {/* Info cards */}
@@ -142,9 +150,6 @@ export function FormLiveView({ form }: { form: Form }) {
                 ? "Responses stop automatically"
                 : "Stays open until you close it"}
             </p>
-            <button type="button" className={infoLink}>
-              See what respondents get after it closes
-            </button>
           </div>
 
           <div className={infoCard}>

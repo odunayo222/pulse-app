@@ -93,6 +93,18 @@ async function syncQuestions(formId: string, form: Form): Promise<void> {
   }
 }
 
+/**
+ * Thrown when POST /forms worked but a later step (adding questions,
+ * reloading) failed. The form now exists on the server, so the caller
+ * must switch to updating `formId` — creating again would duplicate it.
+ */
+export class PartialSaveError extends Error {
+  constructor(public readonly formId: string) {
+    super("The form was created, but not all of it was saved.");
+    this.name = "PartialSaveError";
+  }
+}
+
 /** POST /forms, then add each question. Returns the saved form with server ids. */
 export async function createForm(form: Form): Promise<Form> {
   if (USE_MOCK_API) return mock.createForm(form);
@@ -101,8 +113,16 @@ export async function createForm(form: Form): Promise<Form> {
     method: "POST",
     body: JSON.stringify(formToApi(form)),
   });
-  await syncQuestions(created.id, form);
-  return (await getFormById(created.id))!;
+  try {
+    await syncQuestions(created.id, form);
+    const saved = await getFormById(created.id);
+    if (!saved) throw new Error("Created form could not be reloaded");
+    return saved;
+  } catch {
+    // Safe to retry with updateForm: syncQuestions re-adds the builder's
+    // questions and deletes any half-saved leftovers on the server.
+    throw new PartialSaveError(created.id);
+  }
 }
 
 /** PATCH /forms/{id}, then sync questions if they were part of the update. */

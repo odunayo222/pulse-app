@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -14,6 +14,7 @@ import { RespondentForm } from "@/components/respondent/respondent-form";
 import {
   createForm,
   deleteForm,
+  PartialSaveError,
   publishForm,
   updateForm,
 } from "@/lib/forms-api";
@@ -52,6 +53,27 @@ export function FormBuilder({
   const [error, setError] = useState<string | null>(null);
   const [panelTab, setPanelTab] = useState<PanelTab>("add");
 
+  // The question just added, so its title box can take focus
+  const [newQuestionId, setNewQuestionId] = useState<string | null>(null);
+  const errorRef = useRef<HTMLDivElement>(null);
+
+  // Warn before closing or reloading the tab with unsaved edits
+  useEffect(() => {
+    if (!isDirty) return;
+    function warn(event: BeforeUnloadEvent) {
+      event.preventDefault();
+    }
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [isDirty]);
+
+  // Bring a new error into view: the Save/Publish buttons can be far from it
+  useEffect(() => {
+    if (error) {
+      errorRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+    }
+  }, [error]);
+
   /* ---------- Editing helpers ---------- */
 
   // Every edit goes through here so we know there are unsaved changes
@@ -82,13 +104,20 @@ export function FormBuilder({
   }
 
   function addQuestion(type: QuestionType) {
+    const question = createQuestion(type);
+    setNewQuestionId(question.id);
     change((prev) => ({
       ...prev,
-      questions: [...prev.questions, createQuestion(type)],
+      questions: [...prev.questions, question],
     }));
   }
 
   function deleteQuestion(id: string) {
+    // Only ask when there is typed work to lose
+    const question = form.questions.find((q) => q.id === id);
+    if (question?.label.trim() && !window.confirm("Delete this question?")) {
+      return;
+    }
     change((prev) => ({
       ...prev,
       questions: prev.questions.filter((q) => q.id !== id),
@@ -169,6 +198,7 @@ export function FormBuilder({
     setError(null);
     setIsSaving(true);
 
+    let draftSaved = false;
     try {
       const payload = buildPayload(status);
 
@@ -179,10 +209,19 @@ export function FormBuilder({
         : await createForm(draft);
 
       if (!saved) throw new Error("Nothing was saved");
+      draftSaved = true;
 
       setForm(saved);
       setIsPersisted(true);
       setIsDirty(false);
+      setNewQuestionId(null);
+
+      // A new form now has a real id: point the address bar at it, so a
+      // reload opens this draft instead of a blank /forms/new/... builder.
+      // (replaceState keeps this component mounted — no refetch, no flash.)
+      if (!isPersisted) {
+        window.history.replaceState(null, "", `/forms/${saved.form_id}`);
+      }
 
       // ...then publishing is its own step (POST /forms/{id}/publish),
       // which returns the form with its share slug.
@@ -190,8 +229,23 @@ export function FormBuilder({
         const published = await publishForm(saved.form_id);
         router.push(`/forms/${published.form_id}`);
       }
-    } catch {
-      setError("Could not save the form. Please try again.");
+    } catch (err) {
+      if (err instanceof PartialSaveError) {
+        // The form exists on the server now: from here on, Save must
+        // update it (not create a second copy). Edits stay unsaved.
+        setForm((prev) => ({ ...prev, form_id: err.formId }));
+        setIsPersisted(true);
+        window.history.replaceState(null, "", `/forms/${err.formId}`);
+        setError(
+          "Your form was created, but some questions did not save. Click Save draft to try again.",
+        );
+        return;
+      }
+      setError(
+        draftSaved
+          ? "Your draft is saved, but publishing failed. Please try Publish again."
+          : "Could not save the form. Please try again.",
+      );
     } finally {
       setIsSaving(false);
     }
@@ -238,6 +292,8 @@ export function FormBuilder({
             }
             placeholder="Untitled form"
             aria-label="Form title"
+            // A blank new form: start typing the title straight away
+            autoFocus={!initialForm && !templateForm}
             className="w-full bg-transparent text-2xl font-semibold text-slate-900 outline-none placeholder:text-slate-400"
           />
           <div className="mt-2 flex items-center gap-3 text-sm text-slate-500">
@@ -282,6 +338,7 @@ export function FormBuilder({
         <div className="space-y-4">
           {error && (
             <Alert
+              ref={errorRef}
               variant="destructive"
               className="rounded-xl border-red-200 bg-red-50 px-4 py-3 text-red-700 *:data-[slot=alert-description]:text-red-700"
             >
@@ -302,8 +359,8 @@ export function FormBuilder({
 
           {form.questions.length === 0 && (
             <p className="rounded-2xl border border-slate-200 bg-white px-5 py-8 text-center text-sm text-slate-500">
-              No questions yet. Pick a type on the right, or use the button
-              below.
+              No questions yet. Pick a question type under
+              &ldquo;Add&rdquo;, or use the button below.
             </p>
           )}
 
@@ -311,6 +368,8 @@ export function FormBuilder({
             <QuestionCard
               key={question.id}
               question={question}
+              number={index + 1}
+              autoFocus={question.id === newQuestionId}
               isFirst={index === 0}
               isLast={index === form.questions.length - 1}
               onChange={(patch: Partial<FormQuestion>) =>
