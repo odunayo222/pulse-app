@@ -1,8 +1,10 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
+import { Trash2, X } from "lucide-react";
 import { getForms } from "@/lib/forms-api";
+import { DeleteFormDialog } from "@/components/forms/delete-form-dialog";
 import { EmptyFormsState } from "@/components/forms/empty-forms-state"; // NEW
 import { FormsTableSkeleton } from "@/components/shared/loading-state";
 import type { Form, FormStatus } from "@/types/form";
@@ -24,6 +26,30 @@ export default function FormsPage() {
   // Tracks loading and error states
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+
+  // The form whose "Delete" was clicked (null = dialog closed)
+  const [formToDelete, setFormToDelete] = useState<Form | null>(null);
+  // "“X” was deleted." shown above the table after a delete
+  const [notice, setNotice] = useState<string | null>(null);
+  // After a delete the row (and its Delete button) is gone, so focus
+  // can't return there. Send it to the notice instead.
+  const noticeRef = useRef<HTMLDivElement>(null);
+  // Where focus goes when the notice is closed (its ✕ button disappears)
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  const justDeletedRef = useRef(false);
+
+  function dismissNotice() {
+    setNotice(null);
+    headingRef.current?.focus();
+  }
+
+  function handleDeleted(formId: string) {
+    const title = forms.find((f) => f.form_id === formId)?.title.trim() || "Untitled form";
+    justDeletedRef.current = true;
+    setForms((prev) => prev.filter((f) => f.form_id !== formId));
+    setNotice(`“${title}” was deleted.`);
+    setFormToDelete(null);
+  }
 
   // Fetch forms when the page loads
   useEffect(() => {
@@ -74,7 +100,9 @@ export default function FormsPage() {
       {/* Page header */}
       <header className="flex flex-col gap-4 border-b border-slate-200 bg-white px-4 sm:px-8 py-5 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-2xl font-semibold text-slate-900">Forms</h1>
+          <h1 ref={headingRef} tabIndex={-1} className="text-2xl font-semibold text-slate-900 outline-none">
+            Forms
+          </h1>
           <p className="mt-1 text-sm text-slate-500">
             Everything your team is collecting.
           </p>
@@ -89,6 +117,28 @@ export default function FormsPage() {
       </header>
 
       <div className="mx-auto w-full max-w-7xl p-4 sm:p-8">
+        {/* role="status" makes screen readers announce it */}
+        <div role="status">
+          {notice && (
+            <div
+              ref={noticeRef}
+              tabIndex={-1}
+              className="mb-4 flex items-center justify-between gap-3 rounded-xl border border-green-200 bg-green-50 py-2 pr-2 pl-4 text-sm font-medium text-green-800 outline-none"
+            >
+              <p>{notice}</p>
+              <button
+                type="button"
+                onClick={dismissNotice}
+                aria-label="Dismiss message"
+                title="Dismiss"
+                className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-green-800 transition hover:bg-green-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-green-700/40"
+              >
+                <X className="h-4 w-4" aria-hidden="true" />
+              </button>
+            </div>
+          )}
+        </div>
+
         {/* NEW: empty state replaces the filters and table */}
         {hasNoForms ? (
           <EmptyFormsState />
@@ -219,6 +269,18 @@ export default function FormsPage() {
                                 {form.status === "draft" ? "Continue" : "Share"}
                               </Link>
                             )}
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setNotice(null);
+                                setFormToDelete(form);
+                              }}
+                              aria-label={`Delete ${form.title.trim() || "Untitled form"}`}
+                              title="Delete form"
+                              className="ml-3 inline-flex h-8 w-8 items-center justify-center rounded-lg align-middle text-red-600 transition hover:bg-red-50 hover:text-red-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-600/40"
+                            >
+                              <Trash2 className="h-4 w-4" aria-hidden="true" />
+                            </button>
                           </td>
                         </tr>
                       ))}
@@ -241,6 +303,18 @@ export default function FormsPage() {
           </>
         )}
       </div>
+
+      <DeleteFormDialog
+        form={formToDelete}
+        onClose={() => setFormToDelete(null)}
+        onDeleted={handleDeleted}
+        finalFocus={() => {
+          // Deleted: focus the notice. Cancelled: default (back to the button).
+          if (!justDeletedRef.current) return true;
+          justDeletedRef.current = false;
+          return noticeRef.current ?? true;
+        }}
+      />
     </main>
   );
 }
