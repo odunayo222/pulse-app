@@ -1,15 +1,20 @@
 import type { ReactNode } from "react";
 
 import { BarList } from "@/components/results/response-chart";
+import { SentimentBadge } from "@/components/results/sentiment-badge";
 import { formatDateTime, toFileList } from "@/lib/answer-format";
 import { typeLabel } from "@/lib/form-defaults";
 import type { Form, FormQuestion, FormResponse } from "@/types/form";
+import type { Sentiment } from "@/types/insights";
+
+/** Finds the AI's sentiment for one answer; undefined = none (yet). */
+export type SentimentLookup = (responseId: string, questionId: string) => Sentiment | undefined;
 
 /** All answers given to one question, across every response. */
 function answersFor(question: FormQuestion, responses: FormResponse[]) {
   return responses.flatMap((r) => {
     const answer = r.answers.find((a) => a.questionId === question.id);
-    return answer ? [{ value: answer.value, submittedAt: r.submitted_at }] : [];
+    return answer ? [{ value: answer.value, submittedAt: r.submitted_at, responseId: r.id }] : [];
   });
 }
 
@@ -71,9 +76,11 @@ function StatCards({ form, responses }: { form: Form; responses: FormResponse[] 
 function QuestionSummary({
   question,
   responses,
+  sentimentOf,
 }: {
   question: FormQuestion;
   responses: FormResponse[];
+  sentimentOf?: SentimentLookup;
 }) {
   const answers = answersFor(question, responses);
   let body: ReactNode;
@@ -147,12 +154,18 @@ function QuestionSummary({
     // Text: the most recent answers, newest first
     body = (
       <ul className="space-y-2.5">
-        {answers.slice(0, 3).map((a, i) => (
-          <li key={i} className="border-l-2 border-slate-200 pl-3 text-sm text-slate-700">
-            <p className="line-clamp-3 break-words">{String(a.value)}</p>
-            <p className="mt-0.5 text-xs text-slate-500">{formatDateTime(a.submittedAt)}</p>
-          </li>
-        ))}
+        {answers.slice(0, 3).map((a) => {
+          const sentiment = sentimentOf?.(a.responseId, question.id);
+          return (
+            <li key={a.responseId} className="border-l-2 border-slate-200 pl-3 text-sm text-slate-700">
+              <p className="line-clamp-3 break-words">{String(a.value)}</p>
+              <p className="mt-1 flex flex-wrap items-center gap-2 text-xs text-slate-500">
+                {formatDateTime(a.submittedAt)}
+                {sentiment && <SentimentBadge sentiment={sentiment} />}
+              </p>
+            </li>
+          );
+        })}
         {answers.length > 3 && (
           <li className="text-xs text-slate-500">
             + {answers.length - 3} more in Individual responses
@@ -180,12 +193,25 @@ function QuestionSummary({
   );
 }
 
-export function ResultsSummary({ form, responses }: { form: Form; responses: FormResponse[] }) {
+export function ResultsSummary({
+  form,
+  responses,
+  sentimentOf,
+}: {
+  form: Form;
+  responses: FormResponse[];
+  sentimentOf?: SentimentLookup;
+}) {
   return (
     <div className="space-y-4 sm:space-y-6">
       <StatCards form={form} responses={responses} />
       {form.questions.map((question) => (
-        <QuestionSummary key={question.id} question={question} responses={responses} />
+        <QuestionSummary
+          key={question.id}
+          question={question}
+          responses={responses}
+          sentimentOf={sentimentOf}
+        />
       ))}
     </div>
   );
