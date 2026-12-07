@@ -56,7 +56,14 @@ export function createEmptyForm(): Form {
     description: "",
     type: "survey",
     status: "draft",
-    settings: { anonymous: false, one_response: false, deadline: null },
+    settings: {
+      anonymous: false,
+      one_response: false,
+      deadline: null,
+      invitation_send_mode: "manual",
+      invitation_recipient_mode: "all_active",
+      invitation_recipient_ids: [],
+    },
     questions: [],
   };
 }

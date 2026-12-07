@@ -2,10 +2,11 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { Check, Copy } from "lucide-react";
+import { Check, Copy, Mail } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
 import { useShareLink } from "@/hooks/use-share-link";
+import { sendFormInvitations } from "@/lib/invitations-api";
 import type { Form } from "@/types/form";
 
 // "2026-10-20" -> "20 October 2026"
@@ -34,9 +35,26 @@ export function FormLiveView({ form }: { form: Form }) {
   // copy() resolves false when the browser blocks the clipboard
   // (e.g. a non-HTTPS staging URL) — tell the user instead of doing nothing
   const [copyFailed, setCopyFailed] = useState(false);
+  const [sendingInvitations, setSendingInvitations] = useState(false);
+  const [invitationNotice, setInvitationNotice] = useState<string | null>(null);
+  const [invitationError, setInvitationError] = useState<string | null>(null);
 
   async function handleCopy() {
     setCopyFailed(!(await copy()));
+  }
+
+  async function handleSendInvitations() {
+    setSendingInvitations(true);
+    setInvitationNotice(null);
+    setInvitationError(null);
+    try {
+      const result = await sendFormInvitations(form.form_id);
+      setInvitationNotice(`${result.sentCount} invitation${result.sentCount === 1 ? "" : "s"} sent.`);
+    } catch (error) {
+      setInvitationError(error instanceof Error ? error.message : "Could not send invitations.");
+    } finally {
+      setSendingInvitations(false);
+    }
   }
 
   const { deadline, anonymous } = form.settings;
@@ -123,6 +141,30 @@ export function FormLiveView({ form }: { form: Form }) {
               "Could not copy automatically — select the link above and copy it."}
           </p>
         </div>
+
+        <section className="flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <h2 className="font-semibold text-slate-900">Email invitations</h2>
+            <p className="mt-1 text-sm text-slate-500">
+              {form.settings.invitation_recipient_mode === "selected"
+                ? `${form.settings.invitation_recipient_ids?.length ?? 0} selected respondent${form.settings.invitation_recipient_ids?.length === 1 ? "" : "s"}.`
+                : "All active respondent accounts will be invited."}
+            </p>
+            <p role="status" className="mt-2 min-h-5 text-sm text-green-700">
+              {invitationNotice}
+            </p>
+            {invitationError && <p role="alert" className="text-sm text-red-600">{invitationError}</p>}
+          </div>
+          <button
+            type="button"
+            onClick={handleSendInvitations}
+            disabled={sendingInvitations}
+            className="inline-flex h-10 shrink-0 items-center justify-center gap-2 rounded-xl bg-[#050d63] px-4 text-sm font-semibold text-white transition hover:bg-[#0a1580] disabled:cursor-wait disabled:opacity-60"
+          >
+            <Mail className="h-4 w-4" />
+            {sendingInvitations ? "Sending…" : "Send invitations"}
+          </button>
+        </section>
 
         {/* Info cards */}
         <div className="grid gap-4 md:grid-cols-3">

@@ -1,4 +1,6 @@
 export type FormStatus = "draft" | "published" | "closed";
+export type InvitationSendMode = "manual" | "on_publish";
+export type InvitationRecipientMode = "all_active" | "selected";
 
 export type FormType = "feedback" | "job_application" | "poll" | "survey";
 
@@ -15,6 +17,9 @@ export interface FormSettings {
   deadline: string | null; // "YYYY-MM-DD"
   /** Shown on the confirmation screen after submitting */
   thank_you_message?: string;
+  invitation_send_mode?: InvitationSendMode;
+  invitation_recipient_mode?: InvitationRecipientMode;
+  invitation_recipient_ids?: string[];
 }
 
 export interface FormQuestion {

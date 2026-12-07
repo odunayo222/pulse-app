@@ -198,6 +198,11 @@ export function formFromApi(api: ApiForm, questions: ApiQuestion[] = []): Form {
       one_response: s.one_response ?? false,
       deadline: s.deadline ? isoToLocalDate(s.deadline) : null,
       thank_you_message: s.thankYouMessage,
+      invitation_send_mode: s.invitation_send_mode === "on_publish" ? "on_publish" : "manual",
+      invitation_recipient_mode: s.invitation_recipient_mode === "selected" ? "selected" : "all_active",
+      invitation_recipient_ids: Array.isArray(s.invitation_recipient_ids)
+        ? s.invitation_recipient_ids.filter((id): id is string => typeof id === "string")
+        : [],
     },
     questions: ordered.map(questionFromApi),
     share_slug: api.slug ?? undefined,
@@ -216,6 +221,9 @@ export function formToApi(form: Form) {
   if (form.settings.thank_you_message) {
     settings.thankYouMessage = form.settings.thank_you_message;
   }
+  settings.invitation_send_mode = form.settings.invitation_send_mode ?? "manual";
+  settings.invitation_recipient_mode = form.settings.invitation_recipient_mode ?? "all_active";
+  settings.invitation_recipient_ids = form.settings.invitation_recipient_ids ?? [];
 
   return {
     title: form.title,

@@ -1,6 +1,9 @@
 import type { ReactNode } from "react";
+import { useEffect, useState } from "react";
 
 import { Switch } from "@/components/ui/switch";
+import { getActiveRespondents } from "@/lib/invitations-api";
+import type { User } from "@/types/auth";
 import type { FormSettings, FormType } from "@/types/form";
 
 type Props = {
@@ -82,8 +85,108 @@ export function SettingsPanel({
   onTypeChange,
   onDelete,
 }: Props) {
+  const [respondents, setRespondents] = useState<User[]>([]);
+  const [respondentsError, setRespondentsError] = useState<string | null>(null);
+  const [loadingRespondents, setLoadingRespondents] = useState(false);
+
+  useEffect(() => {
+    if (settings.invitation_recipient_mode !== "selected") return;
+    let cancelled = false;
+    setLoadingRespondents(true);
+    setRespondentsError(null);
+    getActiveRespondents()
+      .then((users) => {
+        if (!cancelled) setRespondents(users);
+      })
+      .catch(() => {
+        if (!cancelled) setRespondentsError("Could not load active respondent accounts.");
+      })
+      .finally(() => {
+        if (!cancelled) setLoadingRespondents(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [settings.invitation_recipient_mode]);
+
+  function toggleRecipient(id: string) {
+    const selected = settings.invitation_recipient_ids ?? [];
+    onSettingsChange({
+      invitation_recipient_ids: selected.includes(id)
+        ? selected.filter((recipientId) => recipientId !== id)
+        : [...selected, id],
+    });
+  }
+
   return (
     <div className="space-y-5">
+      <section className="space-y-4 border-b border-slate-200 pb-5">
+        <div>
+          <label htmlFor="invitation-send-mode" className="text-sm font-medium text-slate-800">
+            Email invitations
+          </label>
+          <p className={note}>Choose when this form sends its invitation email.</p>
+          <select
+            id="invitation-send-mode"
+            value={settings.invitation_send_mode ?? "manual"}
+            onChange={(event) =>
+              onSettingsChange({ invitation_send_mode: event.target.value as FormSettings["invitation_send_mode"] })
+            }
+            className="mt-2 h-9 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-800 outline-none focus:border-[#050d63]"
+          >
+            <option value="manual">Send manually</option>
+            <option value="on_publish">Send when published</option>
+          </select>
+        </div>
+
+        <div>
+          <label htmlFor="invitation-recipient-mode" className="text-sm font-medium text-slate-800">
+            Recipients
+          </label>
+          <p className={note}>Only active respondent accounts can receive invitations.</p>
+          <select
+            id="invitation-recipient-mode"
+            value={settings.invitation_recipient_mode ?? "all_active"}
+            onChange={(event) =>
+              onSettingsChange({
+                invitation_recipient_mode: event.target.value as FormSettings["invitation_recipient_mode"],
+                invitation_recipient_ids: event.target.value === "selected"
+                  ? settings.invitation_recipient_ids ?? []
+                  : [],
+              })
+            }
+            className="mt-2 h-9 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-800 outline-none focus:border-[#050d63]"
+          >
+            <option value="all_active">All active respondents</option>
+            <option value="selected">Selected respondents</option>
+          </select>
+        </div>
+
+        {settings.invitation_recipient_mode === "selected" && (
+          <div className="max-h-48 space-y-2 overflow-y-auto rounded-lg border border-slate-200 p-3">
+            {loadingRespondents && <p className="text-sm text-slate-500">Loading active respondents…</p>}
+            {respondentsError && <p role="alert" className="text-sm text-red-600">{respondentsError}</p>}
+            {!loadingRespondents && !respondentsError && respondents.length === 0 && (
+              <p className="text-sm text-slate-500">No active respondent accounts found.</p>
+            )}
+            {respondents.map((user) => (
+              <label key={user.id} className="flex cursor-pointer items-start gap-2 text-sm text-slate-700">
+                <input
+                  type="checkbox"
+                  checked={(settings.invitation_recipient_ids ?? []).includes(user.id)}
+                  onChange={() => toggleRecipient(user.id)}
+                  className="mt-0.5 accent-[#050d63]"
+                />
+                <span className="min-w-0">
+                  <span className="block truncate font-medium">{user.name}</span>
+                  <span className="block truncate text-xs text-slate-500">{user.email}</span>
+                </span>
+              </label>
+            ))}
+          </div>
+        )}
+      </section>
+
       <SettingRow
         id="setting-anonymous"
         label="Anonymous responses"

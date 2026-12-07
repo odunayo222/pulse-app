@@ -207,6 +207,15 @@ export function FormBuilder({
   }
 
   async function save(status: FormStatus) {
+    if (
+      status === "published" &&
+      form.settings.invitation_recipient_mode === "selected" &&
+      !(form.settings.invitation_recipient_ids?.length)
+    ) {
+      setError("Select at least one active respondent before publishing this form.");
+      return;
+    }
+
     const problem = validate();
     if (problem) {
       setError(problem);
