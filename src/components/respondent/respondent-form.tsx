@@ -32,11 +32,13 @@ interface RespondentFormProps {
    */
   mode: "live" | "preview";
   onSubmitted?: (response: FormResponse) => void;
+  /** Inside the /embed widget: smaller title, and the site's project key is sent. */
+  embed?: { projectKey: string };
 }
 
 type Banner = { title: string; messages: string[]; needsSignIn?: boolean } | null;
 
-export function RespondentForm({ form, mode, onSubmitted }: RespondentFormProps) {
+export function RespondentForm({ form, mode, onSubmitted, embed }: RespondentFormProps) {
   const idPrefix = useId();
   const pathname = usePathname();
   const isPreview = mode === "preview";
@@ -122,6 +124,7 @@ export function RespondentForm({ form, mode, onSubmitted }: RespondentFormProps)
         form.form_id,
         toSubmitAnswers(form.questions, answers),
         formNeedsSignIn,
+        embed?.projectKey,
       );
       onSubmitted?.(response);
     } catch (err) {
@@ -186,8 +189,8 @@ export function RespondentForm({ form, mode, onSubmitted }: RespondentFormProps)
         {!isPreview && <title>{`${form.title || "Form"} | Pulse`}</title>}
         <TitleHeading
           className={
-            isPreview
-              ? "break-words text-lg font-semibold text-slate-900"
+            isPreview || embed
+              ? "break-words text-lg font-semibold text-slate-900 sm:text-xl"
               : "break-words text-[26px] font-semibold tracking-tight text-slate-900 sm:text-[32px]"
           }
         >
@@ -246,6 +249,7 @@ export function RespondentForm({ form, mode, onSubmitted }: RespondentFormProps)
         <QuestionRenderer
           key={question.id}
           idPrefix={idPrefix}
+          headingLevel={isPreview ? 3 : 2}
           question={question}
           value={answers[question.id] ?? null}
           onChange={(value) => handleChange(question.id, value)}
@@ -254,7 +258,7 @@ export function RespondentForm({ form, mode, onSubmitted }: RespondentFormProps)
             isPreview
               ? undefined
               : (file) =>
-                  uploadFileAnswer(form.form_id, question.id, file, formNeedsSignIn)
+                  uploadFileAnswer(form.form_id, question.id, file, formNeedsSignIn, embed?.projectKey)
           }
         />
       ))}

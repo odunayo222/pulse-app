@@ -92,7 +92,8 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
             >
               {user?.name || user?.email}
             </p>
-            <p className="truncate text-xs capitalize text-slate-500">
+            {/* slate-600, not 500: 500 on this grey card is under 4.5:1 */}
+            <p className="truncate text-xs capitalize text-slate-600">
               {user?.role}
             </p>
           </div>

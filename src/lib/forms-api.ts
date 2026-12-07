@@ -180,6 +180,24 @@ export function formIdentifiesRespondent(settings: Form["settings"]): boolean {
   return !settings.anonymous || settings.one_response;
 }
 
+/** Closed by status, or the deadline day has fully passed. */
+export function isFormClosed(form: Form): boolean {
+  if (form.status === "closed") return true;
+  const { deadline } = form.settings;
+  return Boolean(deadline && new Date(`${deadline}T23:59:59`) < new Date());
+}
+
+/*
+ * Embedded widget (FE-21): requests from /embed carry the site's project
+ * key in this header so the server can tell which project a response came
+ * through. ⚠️ PROPOSED (BE2-16) — today's API ignores it.
+ */
+const PROJECT_KEY_HEADER = "X-Project-Key";
+
+function projectKeyHeaders(projectKey?: string): Record<string, string> {
+  return projectKey ? { [PROJECT_KEY_HEADER]: projectKey } : {};
+}
+
 /**
  * POST /forms/{formId}/questions/{questionId}/files (multipart).
  * Returns { name, url, size } to put in the answer when submitting.
@@ -193,13 +211,14 @@ export async function uploadFileAnswer(
   questionId: string,
   file: File,
   identify: boolean,
+  projectKey?: string,
 ): Promise<FileAnswer> {
   if (USE_MOCK_API) return mock.uploadFileAnswer(file);
   const body = new FormData();
   body.append("file", file);
   const uploaded = await apiRequest<{ name: string; url: string; size: number }>(
     `/forms/${formId}/questions/${questionId}/files`,
-    { method: "POST", body, auth: identify },
+    { method: "POST", body, auth: identify, headers: projectKeyHeaders(projectKey) },
   );
   return { ...uploaded, type: file.type };
 }
@@ -215,6 +234,7 @@ export async function submitResponse(
   formId: string,
   answers: SubmitAnswer[],
   identify: boolean,
+  projectKey?: string,
 ): Promise<FormResponse> {
   if (USE_MOCK_API) return mock.submitResponse(formId, answers);
 
@@ -229,6 +249,7 @@ export async function submitResponse(
     method: "POST",
     body: JSON.stringify({ answers: cleaned }),
     auth: identify,
+    headers: projectKeyHeaders(projectKey),
   });
   return responseFromApi(saved);
 }
