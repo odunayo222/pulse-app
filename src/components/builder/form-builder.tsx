@@ -7,6 +7,7 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { AddQuestionPanel } from "@/components/builder/add-question-panel";
+import { DeleteFormDialog } from "@/components/forms/delete-form-dialog";
 import { QuestionCard } from "@/components/builder/question-card";
 import {
   SettingsPanel,
@@ -17,7 +18,6 @@ import { createEmptyForm, createQuestion } from "@/lib/form-defaults";
 import { RespondentForm } from "@/components/respondent/respondent-form";
 import {
   createForm,
-  deleteForm,
   PartialSaveError,
   publishForm,
   updateForm,
@@ -56,6 +56,7 @@ export function FormBuilder({
   const [isSaving, setIsSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [panelTab, setPanelTab] = useState<PanelTab>("add");
+  const [isDeleteOpen, setIsDeleteOpen] = useState(false);
 
   // The question just added, so its title box can take focus
   const [newQuestionId, setNewQuestionId] = useState<string | null>(null);
@@ -275,18 +276,6 @@ export function FormBuilder({
       );
     } finally {
       setIsSaving(false);
-    }
-  }
-
-  async function handleDelete() {
-    if (!window.confirm("Delete this form? This cannot be undone.")) return;
-
-    try {
-      const ok = await deleteForm(form.form_id);
-      if (!ok) throw new Error("Not deleted");
-      router.replace("/forms");
-    } catch {
-      setError("Could not delete the form.");
     }
   }
 
@@ -513,11 +502,17 @@ export function FormBuilder({
               onTypeChange={(type: FormType) =>
                 change((prev) => ({ ...prev, type }))
               }
-              onDelete={handleDelete}
+              onDelete={() => setIsDeleteOpen(true)}
             />
           </section>
         </aside>
       </div>
+
+      <DeleteFormDialog
+        form={isDeleteOpen ? form : null}
+        onClose={() => setIsDeleteOpen(false)}
+        onDeleted={() => router.replace("/forms")}
+      />
     </main>
   );
 }
