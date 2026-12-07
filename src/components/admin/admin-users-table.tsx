@@ -1,3 +1,6 @@
+"use client";
+
+import { UserRoleControl } from "@/components/admin/user-management-actions";
 import {
   Table,
   TableBody,
@@ -6,106 +9,81 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import type { User, UserRole } from "@/types/auth";
+import type { User } from "@/types/auth";
 
-interface AdminUsersTableProps {
-  users: User[];
-  updatingUserId: string | null;
-  onRoleChange: (userId: string, role: UserRole) => void;
+const headClass = "text-xs font-semibold uppercase tracking-wider text-slate-500";
+
+/** "ACTIVE" / "pending_invite" → "active" / "pending invite" (from GET /users). */
+function StatusPill({ status }: { status?: string }) {
+  if (!status) return <span className="text-sm text-slate-500">—</span>;
+  const value = status.toLowerCase();
+  const isActive = value === "active" || value === "enabled";
+  return (
+    <span
+      className={`inline-flex rounded-full px-3 py-1 text-xs font-semibold capitalize ${
+        isActive ? "bg-green-50 text-green-700" : "bg-slate-100 text-slate-700"
+      }`}
+    >
+      {value.replaceAll("_", " ")}
+    </span>
+  );
+}
+
+function formatJoined(iso: string) {
+  return new Date(iso).toLocaleDateString("en-GB", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  });
 }
 
 export function AdminUsersTable({
   users,
-  updatingUserId,
-  onRoleChange,
-}: AdminUsersTableProps) {
+  currentUserId,
+  onUserChanged,
+  onError,
+}: {
+  users: User[];
+  currentUserId: string;
+  onUserChanged: (user: User) => void;
+  onError: (message: string) => void;
+}) {
   return (
-    <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-sm">
+    <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
       <Table>
         <TableHeader className="bg-slate-50">
           <TableRow className="hover:bg-slate-50">
-            <TableHead className="h-12 px-6 text-xs font-semibold uppercase tracking-wider text-slate-500">
-              Person
-            </TableHead>
-            <TableHead className="text-xs font-semibold uppercase tracking-wider text-slate-500">
-              Role
-            </TableHead>
-            <TableHead className="text-xs font-semibold uppercase tracking-wider text-slate-500">
-              Status
-            </TableHead>
-            <TableHead className="whitespace-nowrap text-xs font-semibold uppercase tracking-wider text-slate-500">
-              Forms owned
-            </TableHead>
-            <TableHead className="px-6 text-xs font-semibold uppercase tracking-wider text-slate-500">
-              Created
-            </TableHead>
+            <TableHead className={`h-12 px-4 sm:px-6 ${headClass}`}>Person</TableHead>
+            <TableHead className={headClass}>Role</TableHead>
+            <TableHead className={`hidden md:table-cell ${headClass}`}>Status</TableHead>
+            <TableHead className={`hidden whitespace-nowrap md:table-cell ${headClass}`}>Forms owned</TableHead>
+            <TableHead className={`hidden sm:table-cell ${headClass}`}>Added</TableHead>
           </TableRow>
         </TableHeader>
+
         <TableBody>
           {users.map((user) => (
-            <TableRow key={user.id}>
-              <TableCell className="px-6 py-4">
-                <div className="flex min-w-0 items-center gap-3">
-                  <span
-                    aria-hidden="true"
-                    className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#e4e9fd] text-sm font-semibold text-[#050d63]"
-                  >
-                    {user.name.trim().charAt(0).toUpperCase() || "?"}
-                  </span>
-                  <div className="min-w-0">
-                    <p className="truncate font-semibold text-slate-900">{user.name}</p>
-                    <p className="truncate text-xs text-slate-500">{user.email}</p>
-                  </div>
-                </div>
+            <TableRow key={user.id} className="hover:bg-slate-50">
+              <TableCell className="px-4 py-4 sm:px-6">
+                <p className="font-semibold text-slate-900">{user.name}</p>
+                <p className="text-xs text-slate-500">{user.email}</p>
               </TableCell>
               <TableCell>
-                <label className="sr-only" htmlFor={`user-role-${user.id}`}>
-                  Role for {user.name}
-                </label>
-                <select
-                  id={`user-role-${user.id}`}
-                  value={user.role}
-                  disabled={updatingUserId !== null}
-                  aria-busy={updatingUserId === user.id}
-                  onChange={(event) =>
-                    onRoleChange(user.id, event.target.value as UserRole)
-                  }
-                  className="h-10 min-w-32 rounded-lg border border-slate-200 bg-white px-3 text-sm font-medium capitalize text-slate-800 outline-none focus:border-[#050d63] focus:ring-2 focus:ring-[#050d63]/20 disabled:cursor-wait disabled:opacity-60"
-                >
-                  <option value="admin">Admin</option>
-                  <option value="creator">Creator</option>
-                  <option value="respondent">Respondent</option>
-                </select>
-                {updatingUserId === user.id && (
-                  <span role="status" className="sr-only">
-                    Updating {user.name}&apos;s role
-                  </span>
-                )}
+                <UserRoleControl
+                  user={user}
+                  isSelf={user.id === currentUserId}
+                  onChanged={onUserChanged}
+                  onError={onError}
+                />
               </TableCell>
-              <TableCell>
-                {user.status ? (
-                  <span
-                    className={`inline-flex rounded-full px-3 py-1 text-xs font-semibold capitalize ${
-                      ["active", "enabled"].includes(user.status.toLowerCase())
-                        ? "bg-green-50 text-green-700"
-                        : "bg-slate-100 text-slate-700"
-                    }`}
-                  >
-                    {user.status.toLowerCase().replaceAll("_", " ")}
-                  </span>
-                ) : (
-                  <span className="text-sm text-slate-400">—</span>
-                )}
+              <TableCell className="hidden md:table-cell">
+                <StatusPill status={user.status} />
               </TableCell>
-              <TableCell className="text-sm text-slate-700">
+              <TableCell className="hidden text-sm text-slate-700 md:table-cell">
                 {user.formsOwned ?? "—"}
               </TableCell>
-              <TableCell className="whitespace-nowrap px-6 text-sm text-slate-500">
-                {new Date(user.created_at).toLocaleDateString("en-GB", {
-                  day: "numeric",
-                  month: "short",
-                  year: "numeric",
-                })}
+              <TableCell className="hidden text-sm text-slate-600 sm:table-cell">
+                {formatJoined(user.created_at)}
               </TableCell>
             </TableRow>
           ))}

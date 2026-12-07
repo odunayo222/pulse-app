@@ -10,7 +10,7 @@ import { RespondentForm } from "@/components/respondent/respondent-form";
 import { SubmissionConfirmation } from "@/components/respondent/submission-confirmation";
 import { PublicFormSkeleton } from "@/components/shared/loading-state";
 import { ApiError } from "@/lib/api-client";
-import { getFormBySlug } from "@/lib/forms-api";
+import { getFormBySlug, isFormClosed } from "@/lib/forms-api";
 import type { Form, FormResponse } from "@/types/form";
 
 type PageState =
@@ -20,13 +20,6 @@ type PageState =
   | { kind: "closed"; form: Form }
   | { kind: "open"; form: Form }
   | { kind: "submitted"; form: Form; response: FormResponse };
-
-/** Closed by status, or the deadline day has fully passed. */
-function isClosed(form: Form): boolean {
-  if (form.status === "closed") return true;
-  const { deadline } = form.settings;
-  return Boolean(deadline && new Date(`${deadline}T23:59:59`) < new Date());
-}
 
 export default function RespondentFormPage() {
   const { slug } = useParams<{ slug: string }>();
@@ -38,7 +31,7 @@ export default function RespondentFormPage() {
     getFormBySlug(slug)
       .then((form) => {
         if (cancelled) return;
-        setState(isClosed(form) ? { kind: "closed", form } : { kind: "open", form });
+        setState(isFormClosed(form) ? { kind: "closed", form } : { kind: "open", form });
       })
       .catch((err) => {
         if (cancelled) return;

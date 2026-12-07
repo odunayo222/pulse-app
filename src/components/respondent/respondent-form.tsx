@@ -10,7 +10,11 @@ import { QuestionRenderer } from "@/components/questions/question-renderer";
 import { SignInRequiredDialog } from "@/components/respondent/sign-in-required-dialog";
 import { SubmissionError } from "@/components/respondent/submission-error";
 import { ApiError } from "@/lib/api-client";
-import { submitResponse, uploadFileAnswer } from "@/lib/forms-api";
+import {
+  formIdentifiesRespondent,
+  submitResponse,
+  uploadFileAnswer,
+} from "@/lib/forms-api";
 import {
   isEmptyAnswer,
   mapApiAnswerErrors,
@@ -28,11 +32,13 @@ interface RespondentFormProps {
    */
   mode: "live" | "preview";
   onSubmitted?: (response: FormResponse) => void;
+  /** Inside the /embed widget: smaller title, and the site's project key is sent. */
+  embed?: { projectKey: string };
 }
 
 type Banner = { title: string; messages: string[]; needsSignIn?: boolean } | null;
 
-export function RespondentForm({ form, mode, onSubmitted }: RespondentFormProps) {
+export function RespondentForm({ form, mode, onSubmitted, embed }: RespondentFormProps) {
   const idPrefix = useId();
   const pathname = usePathname();
   const isPreview = mode === "preview";
@@ -49,7 +55,8 @@ export function RespondentForm({ form, mode, onSubmitted }: RespondentFormProps)
   // tell signed-out visitors up front instead of after they've answered.
   // Wait for isLoading: until the session is read from storage we don't know.
   const { user, isLoading: authLoading } = useAuth();
-  const formNeedsSignIn = !form.settings.anonymous || form.settings.one_response;
+  // Same rule decides whether our token is sent with the answers
+  const formNeedsSignIn = formIdentifiesRespondent(form.settings);
   const showSignInDialog =
     !isPreview && formNeedsSignIn && !authLoading && !user && !signInDismissed;
 
@@ -116,6 +123,8 @@ export function RespondentForm({ form, mode, onSubmitted }: RespondentFormProps)
       const response = await submitResponse(
         form.form_id,
         toSubmitAnswers(form.questions, answers),
+        formNeedsSignIn,
+        embed?.projectKey,
       );
       onSubmitted?.(response);
     } catch (err) {
@@ -180,8 +189,8 @@ export function RespondentForm({ form, mode, onSubmitted }: RespondentFormProps)
         {!isPreview && <title>{`${form.title || "Form"} | Pulse`}</title>}
         <TitleHeading
           className={
-            isPreview
-              ? "break-words text-lg font-semibold text-slate-900"
+            isPreview || embed
+              ? "break-words text-lg font-semibold text-slate-900 sm:text-xl"
               : "break-words text-[26px] font-semibold tracking-tight text-slate-900 sm:text-[32px]"
           }
         >
@@ -240,6 +249,7 @@ export function RespondentForm({ form, mode, onSubmitted }: RespondentFormProps)
         <QuestionRenderer
           key={question.id}
           idPrefix={idPrefix}
+          headingLevel={isPreview ? 3 : 2}
           question={question}
           value={answers[question.id] ?? null}
           onChange={(value) => handleChange(question.id, value)}
@@ -247,7 +257,8 @@ export function RespondentForm({ form, mode, onSubmitted }: RespondentFormProps)
           uploadFile={
             isPreview
               ? undefined
-              : (file) => uploadFileAnswer(form.form_id, question.id, file)
+              : (file) =>
+                  uploadFileAnswer(form.form_id, question.id, file, formNeedsSignIn, embed?.projectKey)
           }
         />
       ))}

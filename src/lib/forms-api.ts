@@ -93,6 +93,18 @@ async function syncQuestions(formId: string, form: Form): Promise<void> {
   }
 }
 
+/**
+ * Thrown when POST /forms worked but a later step (adding questions,
+ * reloading) failed. The form now exists on the server, so the caller
+ * must switch to updating `formId` — creating again would duplicate it.
+ */
+export class PartialSaveError extends Error {
+  constructor(public readonly formId: string) {
+    super("The form was created, but not all of it was saved.");
+    this.name = "PartialSaveError";
+  }
+}
+
 /** POST /forms, then add each question. Returns the saved form with server ids. */
 export async function createForm(form: Form): Promise<Form> {
   if (USE_MOCK_API) return mock.createForm(form);
@@ -101,8 +113,16 @@ export async function createForm(form: Form): Promise<Form> {
     method: "POST",
     body: JSON.stringify(formToApi(form)),
   });
-  await syncQuestions(created.id, form);
-  return (await getFormById(created.id))!;
+  try {
+    await syncQuestions(created.id, form);
+    const saved = await getFormById(created.id);
+    if (!saved) throw new Error("Created form could not be reloaded");
+    return saved;
+  } catch {
+    // Safe to retry with updateForm: syncQuestions re-adds the builder's
+    // questions and deletes any half-saved leftovers on the server.
+    throw new PartialSaveError(created.id);
+  }
 }
 
 /** PATCH /forms/{id}, then sync questions if they were part of the update. */
@@ -151,33 +171,70 @@ export async function getFormBySlug(slug: string): Promise<Form> {
 }
 
 /**
+ * Does this form need to know who is answering? True unless it is
+ * anonymous — and one-response-per-person always needs an identity to
+ * check against. The respondent page uses the same rule to ask people
+ * to sign in, and to decide whether to send their token.
+ */
+export function formIdentifiesRespondent(settings: Form["settings"]): boolean {
+  return !settings.anonymous || settings.one_response;
+}
+
+/** Closed by status, or the deadline day has fully passed. */
+export function isFormClosed(form: Form): boolean {
+  if (form.status === "closed") return true;
+  const { deadline } = form.settings;
+  return Boolean(deadline && new Date(`${deadline}T23:59:59`) < new Date());
+}
+
+/*
+ * Embedded widget (FE-21): requests from /embed carry the site's project
+ * key in this header so the server can tell which project a response came
+ * through. ⚠️ PROPOSED (BE2-16) — today's API ignores it.
+ */
+const PROJECT_KEY_HEADER = "X-Project-Key";
+
+function projectKeyHeaders(projectKey?: string): Record<string, string> {
+  return projectKey ? { [PROJECT_KEY_HEADER]: projectKey } : {};
+}
+
+/**
  * POST /forms/{formId}/questions/{questionId}/files (multipart).
  * Returns { name, url, size } to put in the answer when submitting.
- * The token is sent if the person is signed in (needed for non-anonymous forms).
+ *
+ * `identify`: send the signed-in person's token. Pass false for anonymous
+ * forms — otherwise a signed-in respondent would be identified to the
+ * server even though the form promised anonymity.
  */
 export async function uploadFileAnswer(
   formId: string,
   questionId: string,
   file: File,
+  identify: boolean,
+  projectKey?: string,
 ): Promise<FileAnswer> {
   if (USE_MOCK_API) return mock.uploadFileAnswer(file);
   const body = new FormData();
   body.append("file", file);
   const uploaded = await apiRequest<{ name: string; url: string; size: number }>(
     `/forms/${formId}/questions/${questionId}/files`,
-    { method: "POST", body },
+    { method: "POST", body, auth: identify, headers: projectKeyHeaders(projectKey) },
   );
   return { ...uploaded, type: file.type };
 }
 
 /**
  * POST /forms/{formId}/responses — body = SubmitResponseDto.
- * The token is sent if the person is signed in: the API requires it for
- * non-anonymous or one-response-per-person forms.
+ *
+ * `identify`: send the signed-in person's token. The API requires it for
+ * non-anonymous or one-response-per-person forms; for anonymous forms we
+ * deliberately leave it off so the response cannot be tied to anyone.
  */
 export async function submitResponse(
   formId: string,
   answers: SubmitAnswer[],
+  identify: boolean,
+  projectKey?: string,
 ): Promise<FormResponse> {
   if (USE_MOCK_API) return mock.submitResponse(formId, answers);
 
@@ -191,6 +248,8 @@ export async function submitResponse(
   const saved = await apiRequest<ApiResponse>(`/forms/${formId}/responses`, {
     method: "POST",
     body: JSON.stringify({ answers: cleaned }),
+    auth: identify,
+    headers: projectKeyHeaders(projectKey),
   });
   return responseFromApi(saved);
 }

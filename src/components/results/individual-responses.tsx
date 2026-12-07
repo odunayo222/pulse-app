@@ -1,3 +1,5 @@
+import { SentimentBadge } from "@/components/results/sentiment-badge";
+import type { SentimentLookup } from "@/components/results/results-summary";
 import { formatAnswer, formatDateTime } from "@/lib/answer-format";
 import type { Form, FormResponse } from "@/types/form";
 
@@ -5,9 +7,11 @@ import type { Form, FormResponse } from "@/types/form";
 export function IndividualResponses({
   form,
   responses,
+  sentimentOf,
 }: {
   form: Form;
   responses: FormResponse[];
+  sentimentOf?: SentimentLookup;
 }) {
   return (
     <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
@@ -46,11 +50,17 @@ export function IndividualResponses({
                 {form.questions.map((q) => {
                   const answer = response.answers.find((a) => a.questionId === q.id);
                   const text = formatAnswer(q, answer?.value);
+                  const sentiment = answer && sentimentOf?.(response.id, q.id);
                   return (
                     <td key={q.id} className="max-w-56 px-4 py-4 text-slate-700">
                       <p className="line-clamp-3 break-words" title={text}>
                         {text}
                       </p>
+                      {sentiment && (
+                        <div className="mt-1.5">
+                          <SentimentBadge sentiment={sentiment} />
+                        </div>
+                      )}
                     </td>
                   );
                 })}

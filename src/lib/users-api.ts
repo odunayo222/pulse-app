@@ -35,11 +35,3 @@ export function createUser(input: CreateUserInput): Promise<User> {
     body: JSON.stringify(input),
   });
 }
-
-/** PATCH /users/{id}/role. Admin-only; returns the updated safe user fields. */
-export function updateUserRole(id: string, role: UserRole): Promise<User> {
-  return apiRequest<User>(`/users/${encodeURIComponent(id)}/role`, {
-    method: "PATCH",
-    body: JSON.stringify({ role }),
-  });
-}
