@@ -1,6 +1,7 @@
 "use client";
 
-import { ArrowDown, ArrowUp, Trash2, X } from "lucide-react";
+import type { HTMLAttributes } from "react";
+import { GripVertical, Trash2, X } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -13,11 +14,11 @@ type Props = {
   question: FormQuestion;
   number: number; // 1-based position, for screen-reader labels
   autoFocus?: boolean; // true right after the question is added
-  isFirst: boolean;
-  isLast: boolean;
+  isDragging?: boolean; // this card is being dragged right now
+  // Pointer + keyboard handlers from useDragReorder, for the grip handle
+  dragHandleProps?: HTMLAttributes<HTMLElement>;
   onChange: (patch: Partial<FormQuestion>) => void;
   onConfigChange: (patch: Config) => void;
-  onMove: (direction: -1 | 1) => void;
   onDelete: () => void;
 };
 
@@ -32,20 +33,42 @@ export function QuestionCard({
   question,
   number,
   autoFocus = false,
-  isFirst,
-  isLast,
+  isDragging = false,
+  dragHandleProps,
   onChange,
   onConfigChange,
-  onMove,
   onDelete,
 }: Props) {
   const config = question.config ?? {};
 
   return (
-    <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-      {/* Top row: type, required, move/delete */}
+    <div
+      className={`rounded-2xl border bg-white p-5 transition-shadow ${
+        isDragging
+          ? "border-[#050d63] shadow-lg"
+          : "border-slate-200 shadow-sm"
+      }`}
+    >
+      {/* Top row: drag handle, type, required, move/delete */}
       <div className="flex items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-3">
+          {/* Reorder handle: drag it (mouse/touch/pen), or focus it and
+              press the up/down arrow keys */}
+          <button
+            type="button"
+            {...dragHandleProps}
+            aria-label={`Reorder question ${number}`}
+            aria-describedby={`${question.id}-reorder-help`}
+            title="Drag, or use the arrow keys, to reorder"
+            className={`-my-1 -ml-2 flex h-8 w-6 touch-none items-center justify-center rounded-md text-slate-400 outline-none hover:bg-slate-100 hover:text-slate-700 focus-visible:ring-2 focus-visible:ring-[#050d63]/40 ${
+              isDragging ? "cursor-grabbing" : "cursor-grab"
+            }`}
+          >
+            <GripVertical className="h-4 w-4" />
+          </button>
+          <span id={`${question.id}-reorder-help`} className="sr-only">
+            Press the up or down arrow key to move this question.
+          </span>
           <Badge className="h-6 rounded-full bg-[#e4e9fd] px-3 text-xs font-semibold text-[#050d63] hover:bg-[#e4e9fd]">
             {typeLabel(question.type)}
           </Badge>
@@ -73,26 +96,6 @@ export function QuestionCard({
         </div>
 
         <div className="flex shrink-0 items-center gap-1.5">
-          <Button
-            type="button"
-            variant="secondary"
-            size="icon-sm"
-            disabled={isFirst}
-            onClick={() => onMove(-1)}
-            aria-label={`Move question ${number} up`}
-          >
-            <ArrowUp />
-          </Button>
-          <Button
-            type="button"
-            variant="secondary"
-            size="icon-sm"
-            disabled={isLast}
-            onClick={() => onMove(1)}
-            aria-label={`Move question ${number} down`}
-          >
-            <ArrowDown />
-          </Button>
           {/* The old "⋯" menu held only Delete and never closed on an
               outside click — one direct button is simpler */}
           <Button

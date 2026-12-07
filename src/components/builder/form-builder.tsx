@@ -12,6 +12,7 @@ import {
   SettingsPanel,
   todayLocal,
 } from "@/components/builder/question-settings";
+import { useDragReorder } from "@/hooks/use-drag-reorder";
 import { createEmptyForm, createQuestion } from "@/lib/form-defaults";
 import { RespondentForm } from "@/components/respondent/respondent-form";
 import {
@@ -127,16 +128,26 @@ export function FormBuilder({
     }));
   }
 
-  function moveQuestion(index: number, direction: -1 | 1) {
-    change((prev) => {
-      const target = index + direction;
-      if (target < 0 || target >= prev.questions.length) return prev;
+  // Screen-reader message after a reorder (read out by the live region)
+  const [moveAnnouncement, setMoveAnnouncement] = useState("");
 
+  // One reorder for both drag-and-drop and the arrow keys:
+  // take the question out at `from`, put it back in at `to`.
+  function reorderQuestion(from: number, to: number) {
+    const total = form.questions.length;
+    if (from === to || to < 0 || to >= total) return;
+
+    change((prev) => {
       const next = [...prev.questions];
-      [next[index], next[target]] = [next[target], next[index]];
+      const [moved] = next.splice(from, 1);
+      next.splice(to, 0, moved);
       return { ...prev, questions: next };
     });
+    setMoveAnnouncement(`Question moved to position ${to + 1} of ${total}.`);
   }
+
+  const { getHandleProps, setItemRef, draggingIndex, dropIndex, dragOffsetY } =
+    useDragReorder(form.questions.length, reorderQuestion);
 
   function updateSettings(patch: Partial<FormSettings>) {
     change((prev) => ({ ...prev, settings: { ...prev.settings, ...patch } }));
@@ -371,30 +382,64 @@ export function FormBuilder({
             </p>
           )}
 
-          {form.questions.map((question, index) => (
-            <QuestionCard
-              key={question.id}
-              question={question}
-              number={index + 1}
-              autoFocus={question.id === newQuestionId}
-              isFirst={index === 0}
-              isLast={index === form.questions.length - 1}
-              onChange={(patch: Partial<FormQuestion>) =>
-                updateQuestion(question.id, patch)
-              }
-              onConfigChange={(patch: {
-                min?: number;
-                max?: number;
-                options?: string[];
-                max_length?: number;
-                max_file_size_mb?: number;
-                allowed_file_types?: string[];
-                allow_multiple_answers?: boolean;
-              }) => updateConfig(question.id, patch)}
-              onMove={(direction: 1 | -1) => moveQuestion(index, direction)}
-              onDelete={() => deleteQuestion(question.id)}
-            />
-          ))}
+          {/* Polite live region: announces where a moved question landed */}
+          <p role="status" className="sr-only">
+            {moveAnnouncement}
+          </p>
+
+          {form.questions.map((question, index) => {
+            const isDragging = index === draggingIndex;
+            // The drop line sits on the question at the landing spot:
+            // above it when moving up, below it when moving down.
+            const dropEdge =
+              dropIndex === index && draggingIndex !== null
+                ? dropIndex < draggingIndex
+                  ? "top"
+                  : "bottom"
+                : null;
+
+            return (
+              <div
+                key={question.id}
+                ref={setItemRef(index)}
+                className={`relative ${isDragging ? "z-10" : ""}`}
+                style={
+                  isDragging
+                    ? { transform: `translateY(${dragOffsetY}px)` }
+                    : undefined
+                }
+              >
+                {dropEdge && (
+                  <div
+                    aria-hidden="true"
+                    className={`absolute inset-x-2 h-1 rounded-full bg-[#050d63] ${
+                      dropEdge === "top" ? "-top-2.5" : "-bottom-2.5"
+                    }`}
+                  />
+                )}
+                <QuestionCard
+                  question={question}
+                  number={index + 1}
+                  autoFocus={question.id === newQuestionId}
+                  isDragging={isDragging}
+                  dragHandleProps={getHandleProps(index)}
+                  onChange={(patch: Partial<FormQuestion>) =>
+                    updateQuestion(question.id, patch)
+                  }
+                  onConfigChange={(patch: {
+                    min?: number;
+                    max?: number;
+                    options?: string[];
+                    max_length?: number;
+                    max_file_size_mb?: number;
+                    allowed_file_types?: string[];
+                    allow_multiple_answers?: boolean;
+                  }) => updateConfig(question.id, patch)}
+                  onDelete={() => deleteQuestion(question.id)}
+                />
+              </div>
+            );
+          })}
 
           <button
             type="button"
