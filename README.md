@@ -49,6 +49,10 @@ request after a while can take up to a minute.
 | `npm run lint` | ESLint |
 | `npx tsc --noEmit` | Type-check everything |
 
+Demo preparation: [docs/demo-script.md](docs/demo-script.md) (final demo path)
+and [docs/demo-runbook.md](docs/demo-runbook.md) (step-by-step checks with a
+disposable demo account).
+
 ---
 
 ## How the app is organised
