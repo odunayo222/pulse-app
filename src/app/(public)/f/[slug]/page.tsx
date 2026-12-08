@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import { useParams } from "next/navigation";
 import { SearchX } from "lucide-react";
 
@@ -8,6 +9,7 @@ import { ClosedFormState } from "@/components/respondent/closed-form-state";
 import { PublicFormHeader } from "@/components/respondent/public-form-header";
 import { RespondentForm } from "@/components/respondent/respondent-form";
 import { SubmissionConfirmation } from "@/components/respondent/submission-confirmation";
+import { useAuth } from "@/components/auth-provider";
 import { PublicFormSkeleton } from "@/components/shared/loading-state";
 import { ApiError } from "@/lib/api-client";
 import { getFormBySlug, isFormClosed } from "@/lib/forms-api";
@@ -23,6 +25,7 @@ type PageState =
 
 export default function RespondentFormPage() {
   const { slug } = useParams<{ slug: string }>();
+  const { user } = useAuth();
   const [state, setState] = useState<PageState>({ kind: "loading" });
 
   useEffect(() => {
@@ -96,12 +99,24 @@ export default function RespondentFormPage() {
         )}
 
         {state.kind === "submitted" && (
-          <SubmissionConfirmation
-            formTitle={state.form.title}
-            submittedAt={state.response.submitted_at}
-            anonymous={state.form.settings.anonymous}
-            thankYouMessage={state.form.settings.thank_you_message}
-          />
+          <>
+            <SubmissionConfirmation
+              formTitle={state.form.title}
+              submittedAt={state.response.submitted_at}
+              anonymous={state.form.settings.anonymous}
+              thankYouMessage={state.form.settings.thank_you_message}
+            />
+            {user?.role?.toLowerCase() === "respondent" && (
+              <div className="pb-12 text-center">
+                <Link
+                  href="/forms"
+                  className="inline-flex h-11 items-center justify-center rounded-xl bg-[#050d63] px-5 text-sm font-semibold text-white transition hover:bg-[#0a1580]"
+                >
+                  Back to available forms
+                </Link>
+              </div>
+            )}
+          </>
         )}
       </main>
     </div>
