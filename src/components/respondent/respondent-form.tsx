@@ -59,6 +59,11 @@ export function RespondentForm({ form, mode, onSubmitted, embed }: RespondentFor
   const formNeedsSignIn = formIdentifiesRespondent(form.settings);
   const showSignInDialog =
     !isPreview && formNeedsSignIn && !authLoading && !user && !signInDismissed;
+  const showRespondentIdentity =
+    !isPreview &&
+    !embed &&
+    !form.settings.anonymous &&
+    user?.role?.toLowerCase() === "respondent";
 
   const answeredCount = form.questions.filter(
     (q) => !isEmptyAnswer(answers[q.id] ?? null),
@@ -182,6 +187,18 @@ export function RespondentForm({ form, mode, onSubmitted, embed }: RespondentFor
         onOpenChange={(open) => setSignInDismissed(!open)}
         returnPath={pathname}
       />
+
+      {showRespondentIdentity && user && (
+        <div className="flex items-start gap-3 rounded-xl border border-[#dce2fa] bg-[#f5f7ff] px-4 py-3 text-sm">
+          <div className="min-w-0">
+            <p className="font-medium text-slate-800">You are responding to this form as</p>
+            <p className="mt-0.5 break-words text-slate-600">
+              <span className="font-semibold text-slate-900">{user.name}</span>
+              <span> · {user.email}</span>
+            </p>
+          </div>
+        </div>
+      )}
 
       <div>
         {/* React 19 moves this <title> into <head>: the browser tab and
