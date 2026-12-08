@@ -53,6 +53,8 @@ export interface Form {
   created_at?: string; // ISO date
   /** Total submitted responses; supplied by GET /forms. */
   response_count?: number;
+  /** Whether the signed-in respondent has already submitted to this form. */
+  has_responded?: boolean;
 }
 
 /* ---------- Responses ---------- */

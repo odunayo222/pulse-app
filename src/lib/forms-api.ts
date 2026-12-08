@@ -32,6 +32,21 @@ export async function getForms(): Promise<Form[]> {
   return forms.map((f) => formFromApi(f));
 }
 
+/**
+ * GET /forms/available returns published, non-expired forms and a
+ * respondent-specific hasResponded flag for each one.
+ */
+export async function getAvailableForms(): Promise<Form[]> {
+  if (USE_MOCK_API) {
+    throw new Error("Available respondent forms require the live API.");
+  }
+  const forms = await apiRequest<ApiForm[]>("/forms/available");
+  if (forms.some((form) => typeof form.hasResponded !== "boolean" || !form.slug)) {
+    throw new Error("The available forms response must include completion status and a share slug.");
+  }
+  return forms.map((form) => formFromApi(form));
+}
+
 /** GET /forms/{id} + GET /forms/{id}/questions, in parallel. */
 export async function getFormById(id: string): Promise<Form | undefined> {
   if (USE_MOCK_API) return mock.getFormById(id);
