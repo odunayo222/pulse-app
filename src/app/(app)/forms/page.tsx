@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { Trash2, X } from "lucide-react";
-import { getForms } from "@/lib/forms-api";
+import { getForms, isFormClosed } from "@/lib/forms-api";
 import { DeleteFormDialog } from "@/components/forms/delete-form-dialog";
 import { EmptyFormsState } from "@/components/forms/empty-forms-state"; // NEW
 import { RespondentForms } from "@/components/forms/respondent-forms";
@@ -16,6 +16,10 @@ const statusStyles: Record<FormStatus, string> = {
   published: "bg-green-50 text-green-700",
   closed: "bg-amber-50 text-amber-700",
 };
+
+function displayStatus(form: Form): FormStatus {
+  return isFormClosed(form) ? "closed" : form.status;
+}
 
 
 function CreatorFormsPage() {
@@ -79,8 +83,7 @@ function CreatorFormsPage() {
         .toLowerCase()
         .includes(search.toLowerCase());
 
-      const matchesStatus =
-        statusFilter === "all" || form.status === statusFilter;
+      const matchesStatus = statusFilter === "all" || displayStatus(form) === statusFilter;
 
       return matchesSearch && matchesStatus;
     });
@@ -89,9 +92,9 @@ function CreatorFormsPage() {
   // Calculate the number of forms in each status
   const counts = {
     all: forms.length,
-    draft: forms.filter((form) => form.status === "draft").length,
-    published: forms.filter((form) => form.status === "published").length,
-    closed: forms.filter((form) => form.status === "closed").length,
+    draft: forms.filter((form) => displayStatus(form) === "draft").length,
+    published: forms.filter((form) => displayStatus(form) === "published").length,
+    closed: forms.filter((form) => displayStatus(form) === "closed").length,
   };
 
   // NEW: true when the API worked and there are no forms at all
@@ -235,9 +238,9 @@ function CreatorFormsPage() {
                           </td>
                           <td className="px-4 py-5">
                             <span
-                              className={`inline-flex rounded-full px-3 py-1 text-xs font-semibold capitalize ${statusStyles[form.status]}`}
+                              className={`inline-flex rounded-full px-3 py-1 text-xs font-semibold capitalize ${statusStyles[displayStatus(form)]}`}
                             >
-                              {form.status}
+                              {displayStatus(form)}
                             </span>
                           </td>
                           <td className="whitespace-nowrap px-4 py-5 text-slate-600">
@@ -255,7 +258,7 @@ function CreatorFormsPage() {
                               : "—"}
                           </td>
                           <td className="whitespace-nowrap px-6 py-5 text-right">
-                            {form.status !== "draft" && (
+                            {displayStatus(form) !== "draft" && (
                               <Link
                                 href={`/forms/${form.form_id}/results`}
                                 className="mr-4 font-medium text-[#050d63] hover:underline"
@@ -263,12 +266,12 @@ function CreatorFormsPage() {
                                 Results
                               </Link>
                             )}
-                            {form.status !== "closed" && (
+                            {displayStatus(form) !== "closed" && (
                               <Link
                                 href={`/forms/${form.form_id}`}
                                 className="font-medium text-slate-800 hover:underline"
                               >
-                                {form.status === "draft" ? "Continue" : "Share"}
+                                {displayStatus(form) === "draft" ? "Continue" : "Share"}
                               </Link>
                             )}
                             <button
