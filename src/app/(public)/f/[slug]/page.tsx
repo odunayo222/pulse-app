@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useParams } from "next/navigation";
-import { SearchX } from "lucide-react";
+import { Lock } from "lucide-react";
 
 import { ClosedFormState } from "@/components/respondent/closed-form-state";
 import { PublicFormHeader } from "@/components/respondent/public-form-header";
@@ -56,17 +56,24 @@ export default function RespondentFormPage() {
       <main className="mx-auto w-full max-w-180 px-4 py-6 sm:px-6 sm:py-10">
         {state.kind === "loading" && <PublicFormSkeleton />}
 
+        {/* GET /forms/share/{slug} only returns PUBLISHED forms: a closed
+            form and a mistyped link both come back as the same 404
+            ("Published form not found"). The message has to be true for
+            both, so it leads with closing — the usual reason a link that
+            used to work stops. Once the API returns closed forms, they
+            show <ClosedFormState> below instead. */}
         {state.kind === "not-found" && (
-          <div className="mx-auto flex max-w-lg flex-col items-center gap-4 py-16 text-center">
-            <span className="flex h-18 w-18 items-center justify-center rounded-3xl bg-slate-100 text-slate-500">
-              <SearchX className="h-8 w-8" aria-hidden="true" />
+          <div className="mx-auto flex max-w-lg flex-col items-center gap-4 px-4 py-14 text-center sm:py-20">
+            <span className="flex h-18 w-18 items-center justify-center rounded-3xl bg-amber-50 text-amber-500">
+              <Lock className="h-8 w-8" aria-hidden="true" />
             </span>
-            <h1 className="text-2xl font-semibold text-slate-900">
-              We could not find this form.
+            <h1 className="text-[26px] font-semibold tracking-tight text-slate-900 sm:text-[32px]">
+              This form isn&rsquo;t accepting responses.
             </h1>
-            <p className="text-slate-500">
-              Check the link with the person who shared it. It may have been
-              mistyped, or the form may have been removed.
+            <p className="text-base text-slate-500">
+              It may have closed and stopped accepting responses, or the link may
+              be incorrect. Contact the person who shared it with you if you think
+              it should be open.
             </p>
           </div>
         )}
