@@ -6,6 +6,8 @@ import { Trash2, X } from "lucide-react";
 import { getForms } from "@/lib/forms-api";
 import { DeleteFormDialog } from "@/components/forms/delete-form-dialog";
 import { EmptyFormsState } from "@/components/forms/empty-forms-state"; // NEW
+import { RespondentForms } from "@/components/forms/respondent-forms";
+import { useAuth } from "@/components/auth-provider";
 import { FormsTableSkeleton } from "@/components/shared/loading-state";
 import type { Form, FormStatus } from "@/types/form";
 
@@ -16,7 +18,7 @@ const statusStyles: Record<FormStatus, string> = {
 };
 
 
-export default function FormsPage() {
+function CreatorFormsPage() {
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<"all" | FormStatus>("all");
 
@@ -317,4 +319,9 @@ export default function FormsPage() {
       />
     </main>
   );
+}
+
+export default function FormsPage() {
+  const { user } = useAuth();
+  return user?.role?.toLowerCase() === "respondent" ? <RespondentForms /> : <CreatorFormsPage />;
 }
