@@ -3,18 +3,20 @@
 import { useId, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { CircleCheck } from "lucide-react";
+import { CircleCheck, History } from "lucide-react";
 
 import { useAuth } from "@/components/auth-provider";
 import { QuestionRenderer } from "@/components/questions/question-renderer";
 import { SignInRequiredDialog } from "@/components/respondent/sign-in-required-dialog";
 import { SubmissionError } from "@/components/respondent/submission-error";
+import { useSavedAnswers } from "@/hooks/use-saved-answers";
 import { ApiError } from "@/lib/api-client";
 import {
   formIdentifiesRespondent,
   submitResponse,
   uploadFileAnswer,
 } from "@/lib/forms-api";
+import { formatDateTime } from "@/lib/answer-format";
 import {
   isEmptyAnswer,
   mapApiAnswerErrors,
@@ -43,7 +45,23 @@ export function RespondentForm({ form, mode, onSubmitted, embed }: RespondentFor
   const pathname = usePathname();
   const isPreview = mode === "preview";
 
-  const [answers, setAnswers] = useState<Record<string, AnswerValue>>({});
+  // Forms that record who responds reject anonymous submissions (401), so
+  // tell signed-out visitors up front instead of after they've answered.
+  // Wait for isLoading: until the session is read from storage we don't know.
+  const { user, isLoading: authLoading } = useAuth();
+
+  // Answers are saved in this browser as people type (live form only),
+  // so a refresh or closed tab doesn't lose them
+  const { answers, setAnswers, restored, discard } = useSavedAnswers({
+    form,
+    owner: user?.id ?? "guest",
+    enabled: !isPreview,
+  });
+  // The "we restored your answers" notice, and its "Start over" confirm step
+  const [showRestored, setShowRestored] = useState(restored !== null);
+  const [confirmingStartOver, setConfirmingStartOver] = useState(false);
+  const hasFileQuestions = form.questions.some((q) => q.type === "file_upload");
+
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [banner, setBanner] = useState<Banner>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -51,10 +69,6 @@ export function RespondentForm({ form, mode, onSubmitted, embed }: RespondentFor
   const [previewPassed, setPreviewPassed] = useState(false);
   const [signInDismissed, setSignInDismissed] = useState(false);
 
-  // Forms that record who responds reject anonymous submissions (401), so
-  // tell signed-out visitors up front instead of after they've answered.
-  // Wait for isLoading: until the session is read from storage we don't know.
-  const { user, isLoading: authLoading } = useAuth();
   // Same rule decides whether our token is sent with the answers
   const formNeedsSignIn = formIdentifiesRespondent(form.settings);
   const showSignInDialog =
@@ -84,6 +98,16 @@ export function RespondentForm({ form, mode, onSubmitted, embed }: RespondentFor
         return next;
       });
     }
+  }
+
+  function startOver() {
+    // Clearing the answers also clears the saved copy (saving nothing
+    // removes it) — see useSavedAnswers
+    setAnswers({});
+    setErrors({});
+    setBanner(null);
+    setShowRestored(false);
+    setConfirmingStartOver(false);
   }
 
   /** Scroll to and focus the first question with an error. */
@@ -126,6 +150,8 @@ export function RespondentForm({ form, mode, onSubmitted, embed }: RespondentFor
         formNeedsSignIn,
         embed?.projectKey,
       );
+      // Sent: the saved copy has done its job, don't leave it on the device
+      discard();
       onSubmitted?.(response);
     } catch (err) {
       if (err instanceof ApiError && err.status === 400 && err.details.length) {
@@ -144,6 +170,8 @@ export function RespondentForm({ form, mode, onSubmitted, embed }: RespondentFor
           needsSignIn: true,
         });
       } else if (err instanceof ApiError && err.status === 409) {
+        // These answers can never be sent, so stop keeping them
+        discard();
         setBanner({
           title: "You have already answered this form.",
           messages: ["It accepts one response per person."],
@@ -221,6 +249,57 @@ export function RespondentForm({ form, mode, onSubmitted, embed }: RespondentFor
         />
       </div>
 
+      {showRestored && restored && (
+        <div
+          role="status"
+          className="flex flex-col gap-3 rounded-2xl border border-[#c9d2fb] bg-[#eef1fd] px-4 py-3 text-sm text-slate-700 sm:flex-row sm:items-center sm:justify-between"
+        >
+          <p className="flex items-start gap-2">
+            <History className="mt-0.5 h-4 w-4 shrink-0 text-[#050d63]" aria-hidden="true" />
+            <span>
+              {confirmingStartOver ? (
+                "Clear all your answers and start again?"
+              ) : (
+                <>
+                  Welcome back — we restored {restored.count}{" "}
+                  {restored.count === 1 ? "answer" : "answers"} you saved on{" "}
+                  {formatDateTime(restored.savedAt)}.
+                  {hasFileQuestions && " Files aren’t saved, so attach them again."}
+                </>
+              )}
+            </span>
+          </p>
+          <div className="flex shrink-0 gap-2">
+            {confirmingStartOver ? (
+              <>
+                <button
+                  type="button"
+                  onClick={() => setConfirmingStartOver(false)}
+                  className="inline-flex h-9 items-center rounded-lg border border-slate-200 bg-white px-3 font-semibold text-slate-900 hover:bg-slate-50"
+                >
+                  Keep them
+                </button>
+                <button
+                  type="button"
+                  onClick={startOver}
+                  className="inline-flex h-9 items-center rounded-lg bg-red-600 px-3 font-semibold text-white hover:bg-red-700"
+                >
+                  Clear answers
+                </button>
+              </>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setConfirmingStartOver(true)}
+                className="inline-flex h-9 items-center rounded-lg border border-slate-200 bg-white px-3 font-semibold text-slate-900 hover:bg-slate-50"
+              >
+                Start over
+              </button>
+            )}
+          </div>
+        </div>
+      )}
+
       {banner && <SubmissionError title={banner.title} messages={banner.messages} />}
       {banner?.needsSignIn && (
         <Link
@@ -280,9 +359,16 @@ export function RespondentForm({ form, mode, onSubmitted, embed }: RespondentFor
                   : "Submit answers"}
           </button>
           <small className="text-slate-500">
-            {isPreview
-              ? "Preview only — answers are not sent."
-              : "You cannot change your answers after submitting."}
+            {isPreview ? (
+              "Preview only — answers are not sent."
+            ) : (
+              <>
+                You cannot change your answers after submitting.
+                <br />
+                Your answers are saved on this device until you submit
+                {hasFileQuestions && " (files aren’t)"}.
+              </>
+            )}
           </small>
         </div>
       )}
